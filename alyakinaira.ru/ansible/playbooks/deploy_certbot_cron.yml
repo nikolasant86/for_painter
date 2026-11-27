@@ -1,0 +1,146 @@
+---
+- name: 1. Подготовка директории для сертификатов на k8s-мастере
+  hosts: k8s-masters
+  become: true
+  tasks:
+    - name: Убедиться, что целевая директория существует
+      ansible.builtin.file:
+        path: /home/nikolas/projects/for_painter/alyakinaira.ru
+        state: directory
+        owner: nikolas
+        group: nikolas
+        mode: "0755"
+
+    - name: Создание директории ~/.kube для пользователя nikolas
+      ansible.builtin.file:
+        path: /home/nikolas/.kube
+        state: directory
+        owner: nikolas
+        group: nikolas
+        mode: "0700"
+
+    - name: Копирование admin.conf в /home/nikolas/.kube/config
+      ansible.builtin.copy:
+        src: /etc/kubernetes/admin.conf
+        dest: /home/nikolas/.kube/config
+        remote_src: true
+        owner: nikolas
+        group: nikolas
+        mode: "0600"
+
+- name: 2. Развёртывание скрипта выпуска/обновления SSL, настройка Cron и пробный запуск на main-server
+  hosts: main-server
+  become: true
+
+  tasks:
+    - name: Создание файла логов
+      ansible.builtin.file:
+        path: "{{ log_path }}"
+        state: touch
+        owner: root
+        group: root
+        mode: "0644"
+        modification_time: preserve
+        access_time: preserve
+
+    - name: Создание исполняемого скрипта выпуска и обновления сертификатов
+      ansible.builtin.copy:
+        dest: "{{ script_path }}"
+        owner: root
+        group: root
+        mode: "0755"
+        content: |
+          #!/bin/bash
+          export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+
+          LOG_FILE="{{ log_path }}"
+          SOURCE_DIR="/etc/letsencrypt/live/{{ cert_domain }}"
+          TARGET_HOST="nikolas@192.168.1.150"
+          TARGET_DIR="/home/nikolas/projects/for_painter/alyakinaira.ru"
+          SSH_KEY="/home/nikolas/.ssh/id_ed25519"
+          SSH_OPTS="-i $SSH_KEY -o StrictHostKeyChecking=accept-new"
+
+          echo "[$(date)] Запуск проверки SSL-сертификатов для {{ cert_domain }}..." >> "$LOG_FILE"
+
+          # 1. Проверяем наличие файлов сертификата: если их нет — выпускаем, если есть — обновляем
+          if [ ! -f "$SOURCE_DIR/fullchain.pem" ] || [ ! -f "$SOURCE_DIR/privkey.pem" ]; then
+              echo "[$(date)] Сертификаты в $SOURCE_DIR не найдены. Запускаем первичный выпуск (certonly)..." >> "$LOG_FILE"
+              if docker run --rm --name certbot-init \
+                -v "/etc/letsencrypt:/etc/letsencrypt" \
+                -v "/var/log/letsencrypt:/var/log/letsencrypt" \
+                -p 127.0.0.1:8888:80 \
+                certbot/certbot certonly --standalone \
+                -d "{{ cert_domain }}" \
+                -d "{{ cert_domain_alias }}" \
+                --non-interactive --agree-tos -m "{{ certbot_email }}" >> "$LOG_FILE" 2>&1; then
+                  echo "[$(date)] Первичный выпуск сертификата успешно завершен." >> "$LOG_FILE"
+              else
+                  echo "[$(date)] ОШИБКА: Не удалось выполнить первичный выпуск сертификата." >> "$LOG_FILE"
+                  exit 1
+              fi
+          else
+              echo "[$(date)] Сертификаты найдены. Запускаем проверку и обновление (renew)..." >> "$LOG_FILE"
+              if docker run --rm --name certbot-renew \
+                -v "/etc/letsencrypt:/etc/letsencrypt" \
+                -v "/var/log/letsencrypt:/var/log/letsencrypt" \
+                -p 127.0.0.1:8888:80 \
+                certbot/certbot renew --non-interactive >> "$LOG_FILE" 2>&1; then
+                  echo "[$(date)] Certbot успешно проверил/обновил сертификаты." >> "$LOG_FILE"
+              else
+                  echo "[$(date)] ОШИБКА: Certbot завершился с ошибкой при обновлении." >> "$LOG_FILE"
+                  exit 1
+              fi
+          fi
+
+          # 2. Копируем актуальные файлы на удаленный сервер k8s-мастера
+          echo "[$(date)] Копирование файлов на $TARGET_HOST..." >> "$LOG_FILE"
+          if ! scp $SSH_OPTS "$SOURCE_DIR/fullchain.pem" "$TARGET_HOST:$TARGET_DIR/fullchain.pem" >> "$LOG_FILE" 2>&1 || \
+             ! scp $SSH_OPTS "$SOURCE_DIR/privkey.pem" "$TARGET_HOST:$TARGET_DIR/privkey.pem" >> "$LOG_FILE" 2>&1; then
+              echo "[$(date)] ОШИБКА: Не удалось скопировать сертификаты на $TARGET_HOST." >> "$LOG_FILE"
+              exit 1
+          fi
+
+          # 3. Обновляем секрет в Kubernetes "на лету" с помощью kubectl apply
+          echo "[$(date)] Применение секрета alyakinaira-gallery-new-tls в кластере..." >> "$LOG_FILE"
+          if ssh $SSH_OPTS "$TARGET_HOST" << 'EOF' >> "$LOG_FILE" 2>&1
+            export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+            export KUBECONFIG=/home/nikolas/.kube/config
+            kubectl create secret tls alyakinaira-gallery-new-tls \
+              --cert=/home/nikolas/projects/for_painter/alyakinaira.ru/fullchain.pem \
+              --key=/home/nikolas/projects/for_painter/alyakinaira.ru/privkey.pem \
+              -n for-painter \
+              --dry-run=client -o yaml | kubectl apply -f -
+          EOF
+          then
+              echo "[$(date)] Процесс успешно завершен." >> "$LOG_FILE"
+          else
+              echo "[$(date)] ОШИБКА: Не удалось обновить TLS-секрет в Kubernetes." >> "$LOG_FILE"
+              exit 1
+          fi
+
+          echo "----------------------------------------------------" >> "$LOG_FILE"
+
+    - name: Добавление задачи в cron (каждые 12 часов, начиная с 00:17)
+      ansible.builtin.cron:
+        name: "Renew SSL certificate for alyakinaira.ru and update k8s secret"
+        user: root
+        minute: "17"
+        hour: "0,12"
+        job: "{{ script_path }}"
+        state: present
+
+    - name: Пробный запуск скрипта и вывод результата из лог-файла
+      block:
+        - name: Выполнение пробного запуска скрипта выпуска/обновления SSL
+          ansible.builtin.command: "{{ script_path }}"
+          changed_when: true
+
+      always:
+        - name: Чтение последних 40 строк из лог-файла
+          ansible.builtin.command: "tail -n 40 {{ log_path }}"
+          register: certbot_log_output
+          changed_when: false
+
+        - name: Вывод отработанных строк лог-файла
+          ansible.builtin.debug:
+            var: certbot_log_output.stdout_lines

@@ -1,0 +1,14 @@
+nameOverride: ingress-nginx
+
+controller:
+  kind: daemonset
+  podSecurityContext:
+    seccompProfile:
+      type: RuntimeDefault
+    appArmorProfile:
+      type: Unconfined
+  pod:
+    extraLabels:
+      app.kubernetes.io/component: controller
+  service:
+    create: false

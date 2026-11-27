@@ -1,0 +1,62 @@
+services:
+  prometheus:
+    image: {{ prometheus_image }}
+    container_name: {{ prometheus_container_name }}
+    volumes:
+      # Прокидываем файл конфигурации внутрь контейнера в режиме "только чтение" по аналогии с logstash
+      - {{ prometheus_config_path }}:{{ prometheus_container_config_path }}:{{ prometheus_rights }}
+      # Прокидываем токен для сбора метрик Kubernetes (cadvisor)
+      - {{ prometheus_token_path }}:{{ prometheus_container_token_path }}:{{ prometheus_rights }}
+      # Данные храним в системной директории, как у elasticsearch
+      - {{ prometheus_data_dir }}:{{ prometheus_container_data_dir }}
+    # Убираем внешние порты (ports), оставляя только expose, так как доступ пойдет через nginx-proxy
+    expose:
+      - "{{ prometheus_expose_port }}"
+    restart: {{ container_restart }}
+    networks:
+      - {{ container_network }}
+    command:
+      - '--config.file={{ prometheus_container_config_path }}'
+      - '--storage.tsdb.path={{ prometheus_container_data_dir }}'
+      - '--web.enable-remote-write-receiver'
+
+  grafana:
+    image: {{ grafana_image }}
+    container_name: {{ grafana_container_name }}
+    environment:
+      - GF_SECURITY_ADMIN_USER={{ grafana_admin_user }}
+      - GF_SECURITY_ADMIN_PASSWORD={{ grafana_admin_password }}
+      - GF_SERVER_DOMAIN=alyakinaira.ru
+      - GF_SERVER_ROOT_URL=%(protocol)s://%(domain)s/{{ grafana_subpath }}/
+      - GF_SERVER_SERVE_FROM_SUB_PATH=true
+    volumes:
+      # Данные храним в системной директории, аналогично kibana
+      - {{ grafana_data_dir }}:{{ grafana_container_data_dir }}
+    # Оставляем только внутренний порт для связи с Nginx
+    expose:
+      - "{{ grafana_expose_port }}"
+    depends_on:
+      - {{ container_dependences_1 }}
+    restart: {{ container_restart }}
+    networks:
+      - {{ container_network }}
+
+  nginx-monitor-proxy:
+    image: {{ nginx_image }}
+    container_name: {{ nginx_container_name }}
+    ports:
+      # Внешний порт для безопасного доступа к Grafana
+      - "{{ nginx_external_port }}:{{ nginx_internal_port }}"
+    volumes:
+      - {{ nginx_config_path }}:{{ nginx_container_config_path }}:{{ nginx_rights }}
+      # - ./auth.htpasswd:/etc/nginx/auth.htpasswd:ro
+      - {{ ssl_certs_dir }}:{{ nginx_certs_dir }}:{{ nginx_rights }}
+    depends_on:
+      - {{ container_dependences_2 }}
+    restart: {{ container_restart }}
+    networks:
+      - {{ container_network }}
+
+networks:
+  {{ container_network }}:
+    driver: {{ container_network_driver }}

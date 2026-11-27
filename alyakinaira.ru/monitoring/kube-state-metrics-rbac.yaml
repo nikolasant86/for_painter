@@ -24,6 +24,14 @@ rules:
   - namespaces
   - endpoints
   verbs: ["list", "watch"]
+- apiGroups: [""]
+  resources:
+  - nodes/metrics
+  - nodes/stats
+  - nodes/proxy
+  verbs: ["get", "list", "watch"]
+- nonResourceURLs: ["/metrics", "/metrics/cadvisor"]
+  verbs: ["get"]
 - apiGroups: ["apps"]
   resources:
   - statefulsets

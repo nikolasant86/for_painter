@@ -1,0 +1,228 @@
+---
+- name: Install and Configure Docker on servers
+  hosts: metric-server
+  become: true
+
+  tasks:
+
+  - name: Check and Print Linux OS family
+    debug:
+      var: ansible_facts['os_family']
+
+  - name: Checking for Installed Docker
+    ansible.builtin.command: docker --version
+    register: docker_chek
+    ignore_errors: true
+
+  - name: Print Docker Version If Exists
+    debug:
+      var: docker_chek.rc
+
+  - name: Install and Configure Docker with it's Plugins
+    block:
+
+    - name: Ensure Required Packages for Repository are Installed
+      ansible.builtin.apt:
+        name:
+          - ca-certificates
+          - curl
+        state: present
+        update_cache: true
+
+    - name: Create Apt Keyrings Directory with Correct Permitions
+      ansible.builtin.file:
+        path: /etc/apt/keyrings
+        state: directory
+        mode: '0755'
+
+    - name: Download Docker Official GPG Key
+      ansible.builtin.get_url:
+        url: https://download.docker.com/linux/ubuntu/gpg
+        dest: /etc/apt/keyrings/docker.asc
+        mode: '0644'
+
+    - name: Add Docker Repository to Apt Sources
+      ansible.builtin.deb822_repository:
+        name: docker
+        types: deb
+        uris: https://download.docker.com/linux/ubuntu
+        suites: "{{ ansible_facts['distribution_release'] }}"
+        components: stable
+        architectures: "{{ 'amd64' if ansible_facts['architecture'] == 'x86_64' else ansible_facts['architecture'] }}"
+        signed_by: /etc/apt/keyrings/docker.asc
+        state: present
+
+    - name: Fix interrupted dpkg state
+      ansible.builtin.command: dpkg --configure -a
+      environment:
+        DEBIAN_FRONTEND: noninteractive
+      changed_when: false
+
+    - name: Install Docker and its Plugins
+      ansible.builtin.apt:
+        name:
+          - docker-ce
+          - docker-ce-cli
+          - containerd.io
+          - docker-buildx-plugin
+          - docker-compose-plugin
+        state: present
+        update_cache: true
+
+    - name: Ensure Docker Service is Running and Available
+      ansible.builtin.service:
+        name: docker
+        state: started
+        enabled: yes
+
+- name: Install and Configure Docker on servers
+  hosts: main-server
+  become: true
+
+  tasks:
+
+  - name: Check and Print Linux OS family
+    debug:
+      var: ansible_facts['os_family']
+
+  - name: Checking for Installed Docker
+    ansible.builtin.command: docker --version
+    register: docker_chek
+    ignore_errors: true
+
+  - name: Print Docker Version If Exists
+    debug:
+      var: docker_chek.rc
+
+  - name: Install and Configure Docker with it's Plugins
+    block:
+
+    - name: Ensure Required Packages for Repository are Installed
+      ansible.builtin.apt:
+        name:
+          - ca-certificates
+          - curl
+        state: present
+        update_cache: true
+
+    - name: Create Apt Keyrings Directory with Correct Permitions
+      ansible.builtin.file:
+        path: /etc/apt/keyrings
+        state: directory
+        mode: '0755'
+
+    - name: Download Docker Official GPG Key
+      ansible.builtin.get_url:
+        url: https://download.docker.com/linux/ubuntu/gpg
+        dest: /etc/apt/keyrings/docker.asc
+        mode: '0644'
+
+    - name: Add Docker Repository to Apt Sources
+      ansible.builtin.deb822_repository:
+        name: docker
+        types: deb
+        uris: https://download.docker.com/linux/ubuntu
+        suites: "{{ ansible_facts['distribution_release'] }}"
+        components: stable
+        architectures: "{{ 'amd64' if ansible_facts['architecture'] == 'x86_64' else ansible_facts['architecture'] }}"
+        signed_by: /etc/apt/keyrings/docker.asc
+        state: present
+
+    - name: Fix interrupted dpkg state
+      ansible.builtin.command: dpkg --configure -a
+      environment:
+        DEBIAN_FRONTEND: noninteractive
+      changed_when: false
+
+    - name: Install Docker and its Plugins
+      ansible.builtin.apt:
+        name:
+          - docker-ce
+          - docker-ce-cli
+          - containerd.io
+          - docker-buildx-plugin
+          - docker-compose-plugin
+        state: present
+        update_cache: true
+
+    - name: Ensure Docker Service is Running and Available
+      ansible.builtin.service:
+        name: docker
+        state: started
+        enabled: yes
+
+- name: Install and Configure Docker on servers
+  hosts: log-server
+  become: true
+
+  tasks:
+
+  - name: Check and Print Linux OS family
+    debug:
+      var: ansible_facts['os_family']
+
+  - name: Checking for Installed Docker
+    ansible.builtin.command: docker --version
+    register: docker_chek
+    ignore_errors: true
+
+  - name: Print Docker Version If Exists
+    debug:
+      var: docker_chek.rc
+
+  - name: Install and Configure Docker with it's Plugins
+    block:
+
+    - name: Ensure Required Packages for Repository are Installed
+      ansible.builtin.apt:
+        name:
+          - ca-certificates
+          - curl
+        state: present
+        update_cache: true
+
+    - name: Create Apt Keyrings Directory with Correct Permitions
+      ansible.builtin.file:
+        path: /etc/apt/keyrings
+        state: directory
+        mode: '0755'
+
+    - name: Download Docker Official GPG Key
+      ansible.builtin.get_url:
+        url: https://download.docker.com/linux/ubuntu/gpg
+        dest: /etc/apt/keyrings/docker.asc
+        mode: '0644'
+
+    - name: Add Docker Repository to Apt Sources
+      ansible.builtin.deb822_repository:
+        name: docker
+        types: deb
+        uris: https://download.docker.com/linux/ubuntu
+        suites: "{{ ansible_facts['distribution_release'] }}"
+        components: stable
+        architectures: "{{ 'amd64' if ansible_facts['architecture'] == 'x86_64' else ansible_facts['architecture'] }}"
+        signed_by: /etc/apt/keyrings/docker.asc
+        state: present
+
+    - name: Fix interrupted dpkg state
+      ansible.builtin.command: dpkg --configure -a
+      environment:
+        DEBIAN_FRONTEND: noninteractive
+      changed_when: false
+
+    - name: Install Docker and its Plugins
+      ansible.builtin.apt:
+        name:
+          - docker-ce
+          - docker-ce-cli
+          - containerd.io
+          - docker-buildx-plugin
+          - docker-compose-plugin
+        state: present
+        update_cache: true
+
+    - name: Ensure Docker Service is Running and Available
+      ansible.builtin.service:
+        name: docker
+        state: started
+        enabled: yes

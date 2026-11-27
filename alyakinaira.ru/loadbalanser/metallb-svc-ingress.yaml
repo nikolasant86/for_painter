@@ -22,10 +22,10 @@ spec:
 apiVersion: v1
 kind: Service
 metadata:
-  name: ingress-nginx-wworker2
+  name: ingress-nginx-worker2
   namespace: ingress-nginx
   annotations:
-    metallb.universe.tf/address-pool: pool-wworker2
+    metallb.universe.tf/address-pool: pool-worker2
 spec:
   type: LoadBalancer
   externalTrafficPolicy: Local

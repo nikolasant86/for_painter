@@ -1,0 +1,24 @@
+events { worker_connections 1024; }
+
+http {
+    upstream {{ kibana_upstream }} {
+        server {{ elk_service_kibana }}:{{ kibana_expose_port }};
+    }
+
+    server {
+        listen {{ elk_nginx_internal_port }} ssl;
+        server_name {{ log_server_ip }};
+
+        ssl_certificate     {{ elk_nginx_certs_dir }}/{{ kibana_cert_file }};
+        ssl_certificate_key {{ elk_nginx_certs_dir }}/{{ kibana_key_file }};
+
+        location / {
+            proxy_pass http://{{ kibana_upstream }};
+            proxy_redirect off;
+            proxy_set_header Host $host;
+            proxy_set_header X-Real-IP $remote_addr;
+            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+            proxy_set_header X-Forwarded-Proto $scheme;
+        }
+    }
+}

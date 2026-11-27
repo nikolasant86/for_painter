@@ -1,0 +1,94 @@
+input {
+  http {
+    port => {{ logstash_beats_port }}
+  }
+}
+
+filter {
+  # === 1. ФОРМИРУЕМ ДИНАМИЧЕСКОЕ ИМЯ ИНДЕКСА ПО NAMESPACE И КОНТЕЙНЕРУ ===
+  if [kubernetes][namespace_name] and [kubernetes][container_name] {
+    mutate {
+      add_field => { "[@metadata][target_index]" => "k8s-%{[kubernetes][namespace_name]}-%{[kubernetes][container_name]}" }
+    }
+  } else if [kubernetes][namespace_name] {
+    mutate {
+      add_field => { "[@metadata][target_index]" => "k8s-%{[kubernetes][namespace_name]}-other" }
+    }
+  } else {
+    mutate {
+      add_field => { "[@metadata][target_index]" => "k8s-system-other" }
+    }
+  }
+
+  # === 2. СПЕЦИАЛЬНЫЙ РАЗБОР ЛОГОВ WEB-NGINX (ВО ВСЕХ NAMESPACE) ===
+  if [kubernetes][container_name] == "web-nginx" {
+    grok {
+      match => { 
+        "log" => "^(?:%{TIMESTAMP_ISO8601:cri_timestamp} %{WORD:stream} %{WORD:log_flag} )?%{IPORHOST:client_ip} - - \[%{HTTPDATE:nginx_timestamp}\] \"%{WORD:method} %{NOTSPACE:request_path} HTTP/%{NUMBER:http_version}\" %{NUMBER:status_code} %{NUMBER:body_bytes_sent} \"%{NOTSPACE:referrer}\" \"%{DATA:agent_string}\" \"%{IPORHOST:real_external_ip}\"" 
+      }
+    }
+
+    if "_grokparsefailure" not in [tags] {
+      mutate {
+        convert => {
+          "status_code" => "integer"
+          "body_bytes_sent" => "integer"
+        }
+        remove_field => [ "log" ]
+      }
+
+      if [agent_string] {
+        useragent {
+          source => "agent_string"
+          target => "browser_details"
+        }
+      }
+
+      if [request_path] =~ "client_ip=" {
+        grok {
+          match => { "request_path" => "client_ip=%{IP:user_real_geo_ip}" }
+        }
+      }
+      
+      if [user_real_geo_ip] {
+        geoip {
+          source => "user_real_geo_ip"
+          target => "geo"
+        }
+      }
+
+      mutate {
+        remove_field => [ "agent_string" ]
+      }
+    } else {
+      mutate {
+        replace => { "[@metadata][target_index]" => "%{[@metadata][target_index]}-parse-failed" }
+      }
+    }
+  }
+
+  # === 3. АВТОМАТИЧЕСКИЙ РАЗБОР JSON-ЛОГОВ ДЛЯ ВСЕХ ОСТАЛЬНЫХ ПРИЛОЖЕНИЙ ===
+  else if [log] =~ /\{.*\}$/ {
+    grok {
+      match => { "log" => "^(?:%{TIMESTAMP_ISO8601:cri_timestamp} %{WORD:stream} %{WORD:log_flag} )?%{GREEDYDATA:raw_json}$" }
+      tag_on_failure => []
+    }
+
+    if [raw_json] =~ /^\{/ {
+      json {
+        source => "raw_json"
+        target => "app"
+        remove_field => [ "raw_json", "log" ]
+      }
+    }
+  }
+}
+
+output {
+  elasticsearch {
+    hosts => ["http://{{ elk_service_es }}:{{ elasticsearch_port }}"]
+    user => "elastic"
+    password => "{{ elastic_password }}"
+    index => "%{[@metadata][target_index]}-%{+YYYY.MM.dd}"
+  }
+}

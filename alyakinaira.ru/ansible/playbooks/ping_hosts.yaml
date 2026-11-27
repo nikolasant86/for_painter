@@ -1,0 +1,8 @@
+---
+- name: Check Hosts Availability
+  hosts: all
+
+  tasks:
+
+  - name: Ping my servers
+    ping:

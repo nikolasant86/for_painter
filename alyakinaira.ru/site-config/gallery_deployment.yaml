@@ -1,3 +1,27 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: gallery-config
+  namespace: for-painter
+data:
+  GALLERY_PORT: "8000"
+  GALLERY_IMAGES_DIR: "/app/media/nesessary/images"
+  GUNICORN_WORKERS: "4"
+  GUNICORN_THREADS: "2"
+  LOG_LEVEL: "info"
+  GEOIP_TIMEOUT: "2.5"
+  GEOIP_PROVIDERS: "ipwho.is,ipapi.co,ipinfo.io,ip-api.com"
+  PROJECT_MAP_JSON: |
+    {
+      "terem-muhi-book": "Терем мухи",
+      "arthur_conan_doel_lost_world": "Затерянный мир",
+      "b_shergin_magic_ring": "Волшебное кольцо",
+      "illustrations_to_tail_about_fisher_and_fish": "Сказка о рыбаке и рыбке",
+      "l_n_tolstoy_assirian_king_assarkhadon": "Ассирийский царь Асархадон",
+      "tail_who_is_bigger": "Хвост, кто больше?",
+      "painters_book_diary_monstera": "Дневник монстеры"
+    }
+---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -17,34 +41,38 @@ spec:
     spec:
       containers:
       - name: gallery-app
-        # Укажите адрес вашего Docker-образа бэкенда (собранного из вашего Dockerfile)
-        image: nikolavasant/alyakinaira-gallery:v1.0.12
+        image: nikolavasant/alyakinaira-gallery:v1.0.16
         ports:
         - containerPort: 8000
-        env:
-        - name: GALLERY_PORT
-          value: "8000"
-        - name: GALLERY_IMAGES_DIR
-          value: "/app/media/nesessary/images"
+        envFrom:
+        - configMapRef:
+            name: gallery-config
+        readinessProbe:
+          httpGet:
+            path: /health
+            port: 8000
+          initialDelaySeconds: 5
+          periodSeconds: 10
+          timeoutSeconds: 3
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: 8000
+          initialDelaySeconds: 15
+          periodSeconds: 20
+          timeoutSeconds: 3
         resources:
           limits:
-            cpu: "1"
+            cpu: "200m"
             memory: "256Mi"
           requests:
             cpu: "100m"
             memory: "128Mi"
         volumeMounts:
-        # Монтируем сетевой диск с картинками в папку /app/media
         - name: media-storage
           mountPath: /app/media
-          readOnly: true # Монтируем как readonly, как в docker-compose
-        - name: logs-storage
-          mountPath: /var/log/gallery
-      
+          readOnly: true
       volumes:
-      # Подключаем ваше существующее NFS-хранилище через PVC
       - name: media-storage
         persistentVolumeClaim:
           claimName: gallery-media-pvc
-      - name: logs-storage
-        emptyDir: {} 

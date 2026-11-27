@@ -1,0 +1,70 @@
+services:
+  logstash:
+    image: {{ logstash_image }}
+    container_name: {{ logstash_container_name }}
+    environment:
+      - LS_JAVA_OPTS={{ logstash_java_opts }}
+    volumes:
+      - {{ logstash_config_path }}:{{ logstash_container_config_path }}:{{ elk_volume_rights }}
+    ports:
+      - "{{ logstash_beats_port }}:{{ logstash_beats_port }}"
+    depends_on:
+      - {{ elk_service_es }}
+    restart: {{ container_restart }}
+    networks:
+      - {{ elk_network }}
+
+  elasticsearch:
+    image: {{ elasticsearch_image }}
+    container_name: {{ elasticsearch_container_name }}
+    environment:
+      - node.name={{ elasticsearch_node_name }}
+      - discovery.type=single-node
+      - ES_JAVA_OPTS={{ elasticsearch_java_opts }}
+      - xpack.security.enabled=true
+      - ELASTIC_PASSWORD={{ elastic_password }}
+      - xpack.security.http.ssl.enabled=false
+    volumes:
+      - {{ elasticsearch_data_dir }}:{{ elasticsearch_container_data_dir }}
+    ports:
+      - "{{ elasticsearch_port }}:{{ elasticsearch_port }}"
+    restart: {{ container_restart }}
+    networks:
+      - {{ elk_network }}
+
+  kibana:
+    image: {{ kibana_image }}
+    container_name: {{ kibana_container_name }}
+    environment:
+      - ELASTICSEARCH_HOSTS=http://{{ elk_service_es }}:{{ elasticsearch_port }}
+      - ELASTICSEARCH_USERNAME=kibana_system
+      - ELASTICSEARCH_PASSWORD={{ elastic_password }}
+      - SERVER_BASEPATH={{ kibana_subpath }}
+      - SERVER_REWRITEBASEPATH=true
+    volumes:
+      - {{ kibana_data_dir }}:{{ kibana_container_data_dir }}
+    expose:
+      - "{{ kibana_expose_port }}"
+    depends_on:
+      - {{ elk_service_es }}
+    restart: {{ container_restart }}
+    networks:
+      - {{ elk_network }}
+
+  nginx-proxy:
+    image: {{ elk_nginx_image }}
+    container_name: {{ elk_nginx_container_name }}
+    ports:
+      - "{{ elk_nginx_external_port }}:{{ elk_nginx_internal_port }}"
+    volumes:
+      - {{ elk_nginx_config_path }}:{{ elk_nginx_container_config_path }}:{{ elk_volume_rights }}
+      - {{ ssl_certs_dir }}:{{ elk_nginx_certs_dir }}:{{ elk_volume_rights }}
+    depends_on:
+      - {{ elk_service_kibana }}
+    restart: {{ container_restart }}
+    networks:
+      - {{ elk_network }}
+
+networks:
+  {{ elk_network }}:
+    driver: {{ container_network_driver }}

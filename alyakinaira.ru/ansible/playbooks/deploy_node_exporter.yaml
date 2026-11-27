@@ -1,0 +1,41 @@
+---
+- name: Deploy Node Exporter on main-server
+  hosts: main-server, metric-server, log-server
+  become: true
+
+  vars:
+    exporter_dir: "/opt/node-exporter"
+    node_exporter_image: "ubuntu/node-exporter:1.11-26.04_stable"
+    node_exporter_container_name: "node-exporter-main"
+
+  tasks:
+    - name: Create directory for node-exporter
+      ansible.builtin.file:
+        path: "{{ exporter_dir }}"
+        state: directory
+        owner: root
+        group: root
+        mode: '0755'
+
+    - name: Deploy docker-compose.yaml for node-exporter
+      ansible.builtin.template:
+        src: node-exporter-compose.yaml.j2
+        dest: "{{ exporter_dir }}/docker-compose.yaml"
+        owner: root
+        group: root
+        mode: '0644'
+
+    - name: Start node-exporter container
+      ansible.builtin.command:
+        cmd: docker compose -f {{ exporter_dir }}/docker-compose.yaml up -d --remove-orphans
+      register: compose_output
+      changed_when: "'Started' in compose_output.stderr or 'Created' in compose_output.stderr or 'Recreated' in compose_output.stderr"
+
+    - name: Verify node-exporter metrics endpoint is responding
+      ansible.builtin.uri:
+        url: "http://127.0.0.1:{{ node_exporter_port | default(9100) }}/metrics"
+        status_code: 200
+      retries: 5
+      delay: 2
+      register: result
+      until: result.status == 200

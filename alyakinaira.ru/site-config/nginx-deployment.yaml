@@ -16,14 +16,14 @@ spec:
         app: nginx
     spec:
         containers:
-        - image: nginx:1.25-alpine
+        - image: nginx:1.27-alpine
           name: web-nginx
           ports:
           - containerPort: 80
             protocol: TCP
           resources:
             limits:
-              cpu: "1"
+              cpu: "250m"
               memory: "256M"
           volumeMounts:
           - name: nginx-config-volume
@@ -59,9 +59,7 @@ metadata:
   name: nginx-ingress
   namespace: for-painter
   annotations:
-    nginx.ingress.kubernetes.io/rewrite-target: "/"
-    nginx.ingress.kubernetes.io/ssl-redirect: "true"
-    cert-manager.io/cluster-issuer: "letsencrypt-prod"
+    nginx.org/ssl-redirect: "true"
 spec:
   ingressClassName: nginx
   tls:

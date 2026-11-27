@@ -1,0 +1,11 @@
+services:
+  node-exporter:
+    image: {{ node_exporter_image | default('ubuntu/node-exporter:1.11-26.04_stable') }}
+    container_name: {{ node_exporter_container_name | default('node-exporter-' + inventory_hostname_short) }}
+    restart: unless-stopped
+    network_mode: host
+    pid: host
+    volumes:
+      - /proc:/host/proc:ro
+      - /sys:/host/sys:ro
+      - /:/rootfs:ro

@@ -1,0 +1,154 @@
+---
+- name: Deploy ELK Logging Stack (Elasticsearch, Logstash, Kibana, Nginx)
+  hosts: log-server
+  become: true
+
+  vars:
+    project_dir: "/home/{{ ansible_user }}"
+
+  tasks:
+    # =========================================================================
+    # 1. СИСТЕМНЫЕ НАСТРОЙКИ И ПОДГОТОВКА ДИРЕКТОРИЙ
+    # =========================================================================
+    - name: Set vm.max_map_count for Elasticsearch
+      ansible.posix.sysctl:
+        name: vm.max_map_count
+        value: '262144'
+        state: present
+        reload: true
+
+    - name: Ensure project directory exists
+      ansible.builtin.file:
+        path: "{{ project_dir }}"
+        state: directory
+        owner: "{{ ansible_user }}"
+        group: "{{ ansible_user }}"
+        mode: '0755'
+
+    - name: Ensure Logstash configuration directory exists
+      ansible.builtin.file:
+        path: "{{ logstash_config_dir }}"
+        state: directory
+        owner: root
+        group: root
+        mode: '0755'
+
+    - name: Create Elasticsearch data directory with container UID (1000)
+      ansible.builtin.file:
+        path: "{{ elasticsearch_data_dir }}"
+        state: directory
+        owner: "1000"
+        group: "1000"
+        mode: '0755'
+
+    - name: Create Kibana data directory with container UID (1000)
+      ansible.builtin.file:
+        path: "{{ kibana_data_dir }}"
+        state: directory
+        owner: "1000"
+        group: "1000"
+        mode: '0755'
+
+    - name: Ensure SSL certificates directory exists
+      ansible.builtin.file:
+        path: "{{ ssl_certs_dir }}"
+        state: directory
+        owner: root
+        group: root
+        mode: '0755'
+
+    # =========================================================================
+    # 2. ГЕНЕРАЦИЯ SSL-СЕРТИФИКАТА (ПРИ НЕОБХОДИМОСТИ)
+    # =========================================================================
+    - name: Check if SSL certificate exists
+      ansible.builtin.stat:
+        path: "{{ ssl_certs_dir }}/{{ kibana_cert_file }}"
+      register: ssl_cert
+
+    - name: Generate self-signed SSL certificate if missing
+      ansible.builtin.command: >
+        openssl req -x509 -nodes -days 3650 -newkey rsa:2048
+        -keyout {{ ssl_certs_dir }}/{{ kibana_key_file }}
+        -out {{ ssl_certs_dir }}/{{ kibana_cert_file }}
+        -subj "/CN={{ log_server_ip }}"
+      when: not ssl_cert.stat.exists
+
+    - name: Set proper permissions for SSL key and cert
+      ansible.builtin.file:
+        path: "{{ item.path }}"
+        owner: root
+        group: root
+        mode: "{{ item.mode }}"
+      loop:
+        - { path: "{{ ssl_certs_dir }}/{{ kibana_cert_file }}", mode: '0644' }
+        - { path: "{{ ssl_certs_dir }}/{{ kibana_key_file }}", mode: '0640' }
+
+    # =========================================================================
+    # 3. РАСКАТКА ШАБЛОНОВ КОНФИГУРАЦИИ
+    # =========================================================================
+    - name: Deploy Logstash configuration
+      ansible.builtin.template:
+        src: log-server/logstash.conf.j2
+        dest: "{{ logstash_config_path }}"
+        owner: root
+        group: root
+        mode: '0644'
+      notify: Restart logstash
+
+    - name: Deploy Nginx proxy configuration
+      ansible.builtin.template:
+        src: log-server/nginx.conf.j2
+        dest: "{{ elk_nginx_config_path }}"
+        owner: "{{ ansible_user }}"
+        group: "{{ ansible_user }}"
+        mode: '0644'
+      notify: Restart nginx-proxy
+
+    - name: Deploy Docker Compose file
+      ansible.builtin.template:
+        src: log-server/docker-compose.yaml.j2
+        dest: "{{ project_dir }}/docker-compose.yaml"
+        owner: "{{ ansible_user }}"
+        group: "{{ ansible_user }}"
+        mode: '0640'
+
+    # =========================================================================
+    # 4. ЗАПУСК СТЕКА ЛОГИРОВАНИЯ
+    # =========================================================================
+    - name: Start ELK stack via Docker Compose
+      ansible.builtin.command:
+        cmd: docker compose -f {{ project_dir }}/docker-compose.yaml up -d --quiet-pull --remove-orphans
+      register: compose_output
+      retries: 3
+      delay: 10
+      until: compose_output.rc == 0
+      changed_when: "'Started' in compose_output.stderr or 'Created' in compose_output.stderr or 'Recreated' in compose_output.stderr"
+
+    - name: Set password for kibana_system user in Elasticsearch
+      ansible.builtin.uri:
+        url: "http://{{ log_server_ip }}:9200/_security/user/kibana_system/_password"
+        method: POST
+        user: "elastic"
+        password: "{{ elastic_password }}"
+        force_basic_auth: true
+        body_format: json
+        body:
+          password: "{{ kibana_system_password }}"
+        status_code: 200
+      register: kibana_pwd_result
+      retries: 12
+      delay: 10
+      until: kibana_pwd_result.status == 200
+
+
+  # ===========================================================================
+  # 5. ОБРАБОТЧИКИ (ПЕРЕЗАПУСК КОНТЕЙНЕРОВ ПРИ ИЗМЕНЕНИИ КОНФИГОВ)
+  # ===========================================================================
+  handlers:
+    - name: Restart logstash
+      ansible.builtin.command:
+        cmd: docker compose -f {{ project_dir }}/docker-compose.yaml restart {{ logstash_container_name }}
+
+    - name: Restart nginx-proxy
+      ansible.builtin.command:
+        cmd: docker compose -f {{ project_dir }}/docker-compose.yaml restart {{ elk_nginx_container_name }}

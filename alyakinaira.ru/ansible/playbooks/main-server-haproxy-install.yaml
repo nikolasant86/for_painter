@@ -1,0 +1,7 @@
+---
+- hosts: main-server
+  become: true
+  vars_files:
+    - ../group_vars/main-server.yaml
+  roles:
+    - role: "{{ haproxy_role_path }}"

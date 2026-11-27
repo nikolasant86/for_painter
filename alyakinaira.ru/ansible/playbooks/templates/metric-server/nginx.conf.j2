@@ -1,0 +1,49 @@
+events { 
+    worker_connections 1024; 
+}
+
+http {
+    upstream {{ upstream_1 }} { 
+        server {{ container_dependences_2 }}:{{ grafana_expose_port }}; 
+    }
+
+    upstream {{ upstream_2 }} {
+        server {{ container_dependences_1 }}:{{ prometheus_expose_port }};
+    }
+
+    server {
+        listen {{ nginx_internal_port }} ssl;
+        server_name {{ server_external_ip }};
+
+        # Проверьте точки с запятой в конце каждой строки!
+        ssl_certificate     {{ nginx_certs_dir }}/{{ cert_file_name }};
+        ssl_certificate_key {{ nginx_certs_dir }}/{{ cert_key_file }};
+
+        # Защита Basic Auth
+        # auth_basic           "Доступ ограничен. Введите логин и пароль:";
+        # auth_basic_user_file /etc/nginx/auth.htpasswd;
+
+        location / {
+            proxy_pass http://{{ upstream_1 }};
+            proxy_set_header Host $host;
+            proxy_set_header X-Real-IP $remote_addr;
+            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+            proxy_set_header X-Forwarded-Proto $scheme;
+            
+            # Очищаем заголовок, чтобы не ломать внутренний вход Grafana
+            proxy_set_header Authorization "";
+        }
+
+        location /prometheus/ { 
+		#auth_basic "Доступ ограничен. Введите логин и пароль:"; 
+		#auth_basic_user_file /etc/nginx/auth.htpasswd; 
+
+            # Обратите внимание на косую черту в конце URL — она перезаписывает путь
+            proxy_pass http://{{ upstream_2 }};
+            proxy_set_header Host $host; 
+            proxy_set_header X-Real-IP $remote_addr; 
+            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for; 
+            proxy_set_header X-Forwarded-Proto $scheme; 
+        } 
+    }
+}

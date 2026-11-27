@@ -1,0 +1,73 @@
+---
+- name: 1. Настройка NFS-сервера на main-server
+  hosts: main-server
+  become: true
+
+  tasks:
+    - name: Установка пакета NFS-сервера (Debian/Ubuntu)
+      ansible.builtin.apt:
+        name: nfs-kernel-server
+        state: present
+        update_cache: true
+      when: ansible_facts['os_family'] == "Debian"
+
+    - name: Установка пакета NFS-сервера (RHEL/CentOS/AlmaLinux)
+      ansible.builtin.dnf:
+        name: nfs-utils
+        state: present
+      when: ansible_facts['os_family'] == "RedHat"
+
+    - name: Проверка и создание директории для NFS-шары
+      ansible.builtin.file:
+        path: "{{ nfs_share_path }}"
+        state: directory
+        owner: "{{ nfs_owner }}"
+        group: "{{ nfs_group }}"
+        mode: "0755"
+
+    - name: Добавление директории в /etc/exports
+      ansible.builtin.lineinfile:
+        path: /etc/exports
+        regexp: "^{{ nfs_share_path }}\\s+"
+        line: "{{ nfs_share_path }} {{ nfs_allowed_network }}(rw,sync,no_subtree_check,no_root_squash)"
+        state: present
+        create: true
+        mode: "0644"
+      notify: Перечитать конфигурацию NFS
+
+    - name: Запуск и добавление в автозагрузку службы NFS (Debian/Ubuntu)
+      ansible.builtin.service:
+        name: nfs-kernel-server
+        state: started
+        enabled: true
+      when: ansible_facts['os_family'] == "Debian"
+
+    - name: Запуск и добавление в автозагрузку службы NFS (RHEL/CentOS)
+      ansible.builtin.service:
+        name: nfs-server
+        state: started
+        enabled: true
+      when: ansible_facts['os_family'] == "RedHat"
+
+  handlers:
+    - name: Перечитать конфигурацию NFS
+      ansible.builtin.command: exportfs -ra
+      changed_when: true
+
+- name: 2. Установка NFS-клиента на worker-ноды Kubernetes
+  hosts: k8s-workers
+  become: true
+
+  tasks:
+    - name: Установка nfs-common (Debian/Ubuntu)
+      ansible.builtin.apt:
+        name: nfs-common
+        state: present
+        update_cache: true
+      when: ansible_facts['os_family'] == "Debian"
+
+    - name: Установка nfs-utils (RHEL/CentOS/AlmaLinux)
+      ansible.builtin.dnf:
+        name: nfs-utils
+        state: present
+      when: ansible_facts['os_family'] == "RedHat"

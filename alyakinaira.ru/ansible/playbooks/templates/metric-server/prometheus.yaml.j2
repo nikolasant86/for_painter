@@ -1,0 +1,125 @@
+global:
+  scrape_interval: {{ prometheus_scrape_interval | default('15s') }}
+  evaluation_interval: {{ prometheus_evaluation_interval | default('15s') }}
+
+scrape_configs:
+  - job_name: 'prometheus'
+    static_configs:
+      - targets: ['localhost:9090']
+
+{% if groups['bastion-server'] is defined and groups['bastion-server'] | length > 0 %}
+  # ==========================================
+  # 1. СЕРВЕР-БАСТИОН
+  # ==========================================
+  - job_name: 'bastion-server'
+    static_configs:
+{% for host in groups['bastion-server'] %}
+      - targets: ['{{ host }}:{{ node_exporter_port | default(9100) }}']
+        labels:
+          instance: 'bastion-{{ loop.index }}'
+{% endfor %}
+{% endif %}
+
+{% if groups['main-server'] is defined and groups['main-server'] | length > 0 %}
+  # ==========================================
+  # 2. ОСНОВНОЙ СЕРВЕР (MAIN)
+  # ==========================================
+  - job_name: 'main-server'
+    static_configs:
+{% for host in groups['main-server'] %}
+      - targets: ['{{ host }}:{{ node_exporter_port | default(9100) }}']
+        labels:
+          instance: 'main-{{ loop.index }}'
+{% endfor %}
+{% endif %}
+
+{% if groups['log-server'] is defined and groups['log-server'] | length > 0 %}
+  # ==========================================
+  # 3. СЕРВЕР ЛОГОВ (LOG-SERVER)
+  # ==========================================
+  - job_name: 'log-server'
+    static_configs:
+{% for host in groups['log-server'] %}
+      - targets: ['{{ host }}:{{ node_exporter_port | default(9100) }}']
+        labels:
+          instance: 'log-{{ loop.index }}'
+{% endfor %}
+{% endif %}
+
+{% if groups['metric-server'] is defined and groups['metric-server'] | length > 0 %}
+  # ==========================================
+  # 4. СЕРВЕР МОНИТОРИНГА (METRIC-SERVER)
+  # ==========================================
+  - job_name: 'metric-server'
+    static_configs:
+{% for host in groups['metric-server'] %}
+      - targets: ['{{ host }}:{{ node_exporter_port | default(9100) }}']
+        labels:
+          instance: 'metric-{{ loop.index }}'
+{% endfor %}
+{% endif %}
+
+{% if groups['education'] is defined and groups['education'] | length > 0 %}
+  # ==========================================
+  # 5. УЧЕБНЫЙ СЕРВЕР (EDUCATION)
+  # ==========================================
+  - job_name: 'education-server'
+    static_configs:
+{% for host in groups['education'] %}
+      - targets: ['{{ host }}:{{ node_exporter_port | default(9100) }}']
+        labels:
+          instance: 'education-{{ loop.index }}'
+{% endfor %}
+{% endif %}
+
+{% if groups['k8s-masters'] is defined and groups['k8s-masters'] | length > 0 %}
+  # ==========================================
+  # 6. KUBERNETES MASTERS (NODE EXPORTER)
+  # ==========================================
+  - job_name: 'kubernetes-masters'
+    scrape_interval: {{ prometheus_scrape_interval | default('15s') }}
+    static_configs:
+{% for host in groups['k8s-masters'] %}
+      - targets: ['{{ host }}:{{ node_exporter_port | default(9100) }}']
+        labels:
+          instance: 'master-{{ loop.index }}'
+{% endfor %}
+{% endif %}
+
+  # ==========================================
+  # 7. KUBERNETES WORKERS (NODE EXPORTER)
+  # ==========================================
+  - job_name: 'kubernetes-nodes'
+    scrape_interval: {{ prometheus_scrape_interval | default('15s') }}
+    static_configs:
+{% for host in groups['k8s-workers'] %}
+      - targets: ['{{ host }}:{{ node_exporter_port | default(9100) }}']
+        labels:
+          instance: 'worker-{{ loop.index }}'
+{% endfor %}
+
+  # ==========================================
+  # 8. KUBE-STATE-METRICS
+  # ==========================================
+  - job_name: 'kube-state-metrics'
+    scrape_interval: {{ prometheus_scrape_interval | default('15s') }}
+    static_configs:
+      - targets:
+{% for host in groups['k8s-workers'] %}
+        - '{{ host }}:{{ kube_state_metrics_port | default(30080) }}'
+{% endfor %}
+
+  # ==========================================
+  # 9. KUBERNETES CADVISOR (MASTERS + WORKERS)
+  # ==========================================
+  - job_name: 'kubernetes-cadvisor'
+    scheme: https
+    tls_config:
+      insecure_skip_verify: {{ prometheus_tls_skip_verify | default(true) | lower }}
+    metrics_path: /metrics/cadvisor
+    bearer_token_file: {{ kube_state_metrics_token_path | default('/etc/prometheus/kube-state-metrics-token') }}
+    static_configs:
+      - targets:
+{% for host in (groups['k8s-masters'] | default([])) + (groups['k8s-workers'] | default([])) %}
+        - '{{ host }}:{{ kubelet_port | default(10250) }}'
+{% endfor %}

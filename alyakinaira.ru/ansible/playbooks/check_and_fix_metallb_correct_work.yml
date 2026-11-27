@@ -1,0 +1,64 @@
+---
+- name: 1. Настройка параметров ядра (ARP) для связки MetalLB + IPVS на всех нодах кластера
+  hosts: K8S-KLASTER
+  become: true
+  tasks:
+    - name: Установка net.ipv4.conf.all.arp_ignore = 1
+      ansible.posix.sysctl:
+        name: net.ipv4.conf.all.arp_ignore
+        value: "1"
+        sysctl_file: /etc/sysctl.d/99-metallb-ipvs.conf
+        state: present
+        reload: true
+
+    - name: Установка net.ipv4.conf.all.arp_announce = 2
+      ansible.posix.sysctl:
+        name: net.ipv4.conf.all.arp_announce
+        value: "2"
+        sysctl_file: /etc/sysctl.d/99-metallb-ipvs.conf
+        state: present
+        reload: true
+
+    - name: Проверка применённых значений sysctl на нодах
+      ansible.builtin.command: sysctl -n net.ipv4.conf.all.arp_ignore net.ipv4.conf.all.arp_announce
+      register: sysctl_check
+      changed_when: false
+      failed_when: sysctl_check.stdout_lines != ['1', '2']
+
+- name: 2. Обновление ARP-таблицы и проверка балансировки с main-server
+  hosts: main-server
+  become: true
+  vars:
+    metallb_ips:
+      - "192.168.1.210"
+      - "192.168.1.211"
+      - "192.168.1.212"
+    main_interface: "{{ ansible_facts['default_ipv4']['interface'] | default('enp1s0') }}"
+
+  tasks:
+    - name: Очистка старых ARP-записей для IP-адресов MetalLB
+      ansible.builtin.command: "ip neigh del {{ item }} dev {{ main_interface }}"
+      loop: "{{ metallb_ips }}"
+      register: neigh_del
+      failed_when: false
+      changed_when: neigh_del.rc == 0
+
+    - name: Проверка HTTP-ответа (ожидается 404 от NGINX Ingress) с каждого IP MetalLB
+      ansible.builtin.uri:
+        url: "http://{{ item }}"
+        method: HEAD
+        status_code:
+          - 200
+          - 404
+        timeout: 3
+      loop: "{{ metallb_ips }}"
+
+    - name: Получение актуальной ARP-таблицы для нод и IP MetalLB
+      ansible.builtin.shell: |
+        ip neigh show | grep -E '192\.168\.1\.(150|160|161|162|210|211|212)\b' | sort
+      register: arp_table
+      changed_when: false
+
+    - name: Вывод итоговой таблицы MAC-адресов для визуального контроля
+      ansible.builtin.debug:
+        var: arp_table.stdout_lines

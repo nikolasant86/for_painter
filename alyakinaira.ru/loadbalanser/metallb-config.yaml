@@ -22,7 +22,7 @@ spec:
 apiVersion: metallb.io/v1beta1
 kind: IPAddressPool
 metadata:
-  name: pool-wworker2
+  name: pool-worker2
   namespace: metallb-system
 spec:
   addresses:
@@ -31,14 +31,14 @@ spec:
 apiVersion: metallb.io/v1beta1
 kind: L2Advertisement
 metadata:
-  name: adv-wworker2
+  name: adv-worker2
   namespace: metallb-system
 spec:
   ipAddressPools:
-  - pool-wworker2
+  - pool-worker2
   nodeSelectors:
   - matchLabels:
-      kubernetes.io/hostname: wworker2
+      kubernetes.io/hostname: worker2
 ---
 apiVersion: metallb.io/v1beta1
 kind: IPAddressPool

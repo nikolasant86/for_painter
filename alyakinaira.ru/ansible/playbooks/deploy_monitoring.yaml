@@ -1,0 +1,136 @@
+---
+- name: Deploy Monitoring Stack (Prometheus, Grafana, Nginx)
+  hosts: metric-server
+  become: true
+
+  tasks:
+    # =========================================================================
+    # 1. ПОДГОТОВКА ДИРЕКТОРИЙ И ПРАВ ДОСТУПА
+    # =========================================================================
+    - name: Ensure project directory exists
+      ansible.builtin.file:
+        path: "{{ project_dir }}"
+        state: directory
+        owner: "{{ ansible_user }}"
+        group: "{{ ansible_user }}"
+        mode: '0755'
+
+    - name: Create Prometheus data directory with container UID (65534)
+      ansible.builtin.file:
+        path: "{{ prometheus_data_dir }}"
+        state: directory
+        owner: "65534"
+        group: "65534"
+        mode: '0755'
+
+    - name: Create Grafana data directory with container UID (472)
+      ansible.builtin.file:
+        path: "{{ grafana_data_dir }}"
+        state: directory
+        owner: "472"
+        group: "472"
+        mode: '0755'
+
+    - name: Ensure SSL certificates directory exists
+      ansible.builtin.file:
+        path: "{{ ssl_certs_dir }}"
+        state: directory
+        owner: root
+        group: root
+        mode: '0755'
+
+    # =========================================================================
+    # 2. ПОЛУЧЕНИЕ ТОКЕНА С МАСТЕР-НОДЫ K8S И ГЕНЕРАЦИЯ SSL-СЕРТИФИКАТА
+    # =========================================================================
+    - name: Fetch kube-state-metrics token from K8s master node
+      ansible.builtin.command: >
+        kubectl get secret {{ k8s_token_secret_name }} -n {{ k8s_token_namespace }}
+        -o jsonpath='{.data.token}'
+      delegate_to: "{{ groups['k8s-masters'][0] }}"
+      register: raw_k8s_token
+      changed_when: false
+
+    - name: Save decoded token to metric-server
+      ansible.builtin.copy:
+        content: "{{ raw_k8s_token.stdout | b64decode }}"
+        dest: "{{ prometheus_token_path }}"
+        owner: "65534"
+        group: "65534"
+        mode: '0600'
+      notify: Restart prometheus
+
+    - name: Check if SSL certificate exists
+      ansible.builtin.stat:
+        path: "{{ ssl_certs_dir }}/{{ cert_file_name }}"
+      register: ssl_cert
+
+    - name: Generate self-signed SSL certificate if missing
+      ansible.builtin.command: >
+        openssl req -x509 -nodes -days 3650 -newkey rsa:2048
+        -keyout {{ ssl_certs_dir }}/{{ cert_key_file }}
+        -out {{ ssl_certs_dir }}/{{ cert_file_name }}
+        -subj "/CN={{ server_external_ip }}"
+      when: not ssl_cert.stat.exists
+
+    - name: Set proper permissions for SSL key and cert
+      ansible.builtin.file:
+        path: "{{ item.path }}"
+        owner: root
+        group: root
+        mode: "{{ item.mode }}"
+      loop:
+        - { path: "{{ ssl_certs_dir }}/{{ cert_file_name }}", mode: '0644' }
+        - { path: "{{ ssl_certs_dir }}/{{ cert_key_file }}", mode: '0640' }
+
+    # =========================================================================
+    # 3. РАСКАТКА ШАБЛОНОВ КОНФИГУРАЦИИ
+    # =========================================================================
+    - name: Deploy Prometheus configuration
+      ansible.builtin.template:
+        src: metric-server/prometheus.yaml.j2
+        dest: "{{ prometheus_config_path }}"
+        owner: "{{ ansible_user }}"
+        group: "{{ ansible_user }}"
+        mode: '0644'
+      notify: Restart prometheus
+
+    - name: Deploy Nginx proxy configuration
+      ansible.builtin.template:
+        src: metric-server/nginx.conf.j2
+        dest: "{{ nginx_config_path }}"
+        owner: "{{ ansible_user }}"
+        group: "{{ ansible_user }}"
+        mode: '0644'
+      notify: Restart nginx
+
+    - name: Deploy Docker Compose file
+      ansible.builtin.template:
+        src: metric-server/docker-compose.yaml.j2
+        dest: "{{ project_dir }}/docker-compose.yaml"
+        owner: "{{ ansible_user }}"
+        group: "{{ ansible_user }}"
+        mode: '0640'
+
+    # =========================================================================
+    # 4. ЗАПУСК СТЕКА МОНИТОРИНГА
+    # =========================================================================
+    - name: Start monitoring stack via Docker Compose
+      ansible.builtin.command:
+        cmd: docker compose -f {{ project_dir }}/docker-compose.yaml up -d --quiet-pull --remove-orphans
+      register: compose_output
+      retries: 3
+      delay: 10
+      until: compose_output.rc == 0
+      changed_when: "'Started' in compose_output.stderr or 'Created' in compose_output.stderr or 'Recreated' in compose_output.stderr"
+
+  # ===========================================================================
+  # 5. ОБРАБОТЧИКИ (ПЕРЕЗАПУСК КОНТЕЙНЕРОВ ПРИ ИЗМЕНЕНИИ КОНФИГОВ)
+  # ===========================================================================
+  handlers:
+    - name: Restart prometheus
+      ansible.builtin.command:
+        cmd: docker compose -f {{ project_dir }}/docker-compose.yaml restart {{ prometheus_container_name }}
+
+    - name: Restart nginx
+      ansible.builtin.command:
+        cmd: docker compose -f {{ project_dir }}/docker-compose.yaml restart {{ nginx_container_name }}
