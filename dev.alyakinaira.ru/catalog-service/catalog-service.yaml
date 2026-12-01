@@ -1,0 +1,81 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: catalog-service-config
+  namespace: for-painter-dev
+data:
+  CATALOG_PORT: "8002"
+  LOG_LEVEL: "INFO"
+  DB_HOST: "192.168.1.180"
+  DB_PORT: "5432"
+  DB_NAME: "catalog_db_dev"
+  DB_USER: "catalog_user_dev"
+  KAFKA_BOOTSTRAP_SERVERS: "kafka-service:9092"
+  KAFKA_CATALOG_TOPIC: "catalog_events"
+  KAFKA_ORDER_TOPIC: "order_events"
+  KAFKA_GROUP_ID: "catalog-service-group"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: catalog-service-deployment
+  namespace: for-painter-dev
+  labels:
+    app: catalog-service
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: catalog-service
+  template:
+    metadata:
+      labels:
+        app: catalog-service
+    spec:
+      containers:
+        - name: catalog-service
+          image: nikolavasant/alyakinaira-catalog-service:1.0.1
+          ports:
+            - containerPort: 8002
+          envFrom:
+            - configMapRef:
+                name: catalog-service-config
+          env:
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: catalog-db-credentials
+                  key: db-password
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8002
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8002
+            initialDelaySeconds: 15
+            periodSeconds: 20
+          resources:
+            requests:
+              cpu: "50m"
+              memory: "64Mi"
+            limits:
+              cpu: "200m"
+              memory: "128Mi"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: catalog-service
+  namespace: for-painter-dev
+spec:
+  selector:
+    app: catalog-service
+  ports:
+    - protocol: TCP
+      port: 8002
+      targetPort: 8002
+  type: ClusterIP

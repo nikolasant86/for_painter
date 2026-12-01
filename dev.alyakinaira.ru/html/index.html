@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Алякина Ирина | Художник-иллюстратор</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="icon" type="image/png" href="favicon.png">
+</head>
+<body>
+    <div id="app">
+        <main class="home-scroll">
+            <div class="first-block">
+                <div class="main-theme">
+                    <div class="navigation-pannel">
+                        <nav class="in-navigation-pannel">
+                            <div class="logotip-button">
+                                <a class="logotip" href="/">ALYAKINA</a>
+                                <button class="menu-toggle" aria-label="Открыть меню">☰</button>
+                                <div class="navigation-buttons">
+                                    <a class="projects-button" href="/#projects"><span>К</span><span>Н</span><span>И</span><span>Ж</span><span>Н</span><span>Ы</span><span>Е</span> <span>П</span><span>Р</span><span>О</span><span>Е</span><span>К</span><span>Т</span><span>Ы</span></a>
+                                    <a class="about-button" href="/#artist-statement"><span>О</span><span>Б</span><span>О</span> <span>М</span><span>Н</span><span>Е</span></a>
+                                    <a class="catalog-button" href="/catalog.html"><span>К</span><span>А</span><span>Т</span><span>А</span><span>Л</span><span>О</span>Г<span></span></a>
+                                    <a class="contacts-button" href="/#contacts"><span>К</span><span>О</span><span>Н</span><span>Т</span><span>А</span><span>К</span><span>Т</span><span>Ы</span></a>
+                                </div>
+                            </div>
+                        </nav>
+                    </div>
+                    <div class="title-block">
+                        <div class="image-block">
+                            <a class="author-img-link" href="media/irina1.jpg">
+                                <img class="author-img" src="media/irina1.jpg" alt="Ирина Алякина">
+                            </a>
+                        </div>
+                        <div class="name-block">
+                            <h1 class="home-hero-title">
+                                <span class="block">ИРИНА</span>
+                                <span class="block">АЛЯКИНА</span>
+                            </h1>
+                        </div>
+                        <div class="home-hero-main-theme">
+                            <h2 class="home-hero-main-theme">ХУДОЖНИК — КНИЖНЫЙ ИЛЛЮСТРАТОР</h2>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Секция ОБО МНЕ -->
+            <div id="artist-statement" class="artist-statement">
+                <div class="about-me-section">
+                    <div class="about-me-title">
+                        <p class="project-title">Обо мне</p>
+                    </div>
+                    <div class="about-me-description">
+                        <p class="about-me-description-paragraf">
+                            Я художник-иллюстратор. Больше всего мне нравится заниматься детской книгой, поэтому в своих работах я делюсь добротой, теплом и щепоткой юмора. Мне важно, чтобы каждая иллюстрация не просто поднимала настроение, но и передавала глубокий смысл. Мой любимый материал — акварель: с ее помощью я создаю визуальные истории, которые гармонизируют внутреннее состояние зрителя.
+                        </p>
+                    </div>
+                </div>
+            </div>
+
+            <div id="projects" class="artist-statement">
+                <div class="about-me-section">
+                    <div class="about-me-title">
+                        <p class="project-title">Книжные проекты</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Секция проектов (Чистая разметка) -->
+            <div class="project-list">
+                <div class="project-grid">
+                    
+                    <div class="gallery-item" data-project-id="terem-muhi-book">
+                        <div class="carousel-icon"></div>
+                        <button class="card-arrow prev" aria-label="Предыдущее фото">&#10094;</button>
+                        <button class="card-arrow next" aria-label="Следующее фото">&#10095;</button>
+                        <img src="/media/terem-muhi-title.jpg" alt="Терем мухи" class="project-card-img">
+                        <video class="project-card-video" muted loop playsinline style="display: none;"></video>
+                        <div class="item-overlay">
+                            <div class="item-text">А. Н. Афанасьев <br><strong>"Терем мухи"</strong></div>
+                        </div>
+                    </div>
+
+                    <div class="gallery-item" data-project-id="arthur_conan_doel_lost_world">
+                        <div class="carousel-icon"></div>
+                        <button class="card-arrow prev" aria-label="Предыдущий слайд">&#10094;</button>
+                        <button class="card-arrow next" aria-label="Следующий слайд">&#10095;</button>
+                        <img src="/media/arthur_conan_doel_lost_world/01.jpg" alt="Затерянный мир" class="project-card-img">
+                        <video class="project-card-video" muted loop playsinline style="display: none;"></video>
+                        <div class="item-overlay">
+                            <div class="item-text">Артур Конан Дойл <br><strong>"Затерянный мир"</strong></div>
+                        </div>
+                    </div>
+
+                    <div class="gallery-item" data-project-id="b_shergin_magic_ring">
+                        <div class="carousel-icon"></div>
+                        <button class="card-arrow prev" aria-label="Предыдущее фото">&#10094;</button>
+                        <button class="card-arrow next" aria-label="Следующее фото">&#10095;</button>
+                        <img src="/media/b_shergin_magic_ring/01.jpg" alt="Волшебное кольцо" class="project-card-img">
+                        <video class="project-card-video" muted loop playsinline style="display: none;"></video>
+                        <div class="item-overlay">
+                            <div class="item-text">Б. В. Шергин <br><strong>"Волшебное кольцо"</strong></div>
+                        </div>
+                    </div>
+
+                    <div class="gallery-item" data-project-id="illustrations_to_tail_about_fisher_and_fish">
+                        <div class="carousel-icon"></div>
+                        <button class="card-arrow prev" aria-label="Предыдущее фото">&#10094;</button>
+                        <button class="card-arrow next" aria-label="Следующее фото">&#10095;</button>
+                        <img src="/media/illustrations_to_tail_about_fisher_and_fish/01.jpg" alt="Сказка о рыбаке и рыбке" class="project-card-img">
+                        <video class="project-card-video" muted loop playsinline style="display: none;"></video>
+                        <div class="item-overlay">
+                            <div class="item-text">А. С. Пушкин <br><strong>"Сказка о рыбаке и рыбке"</strong></div>
+                        </div>
+                    </div>
+
+                    <div class="gallery-item" data-project-id="l_n_tolstoy_assirian_king_assarkhadon">
+                        <div class="carousel-icon"></div>
+                        <button class="card-arrow prev" aria-label="Предыдущее фото">&#10094;</button>
+                        <button class="card-arrow next" aria-label="Следующее фото">&#10095;</button>
+                        <img src="/media/l_n_tolstoy_assirian_king_assarkhadon/01.jpg" alt="Ассирийский царь Асархадон" class="project-card-img">
+                        <video class="project-card-video" muted loop playsinline style="display: none;"></video>
+                        <div class="item-overlay">
+                            <div class="item-text">Л. Н. Толстой <br><strong>"Ассирийский царь Асархадон"</strong></div>
+                        </div>
+                    </div>
+
+                    <div class="gallery-item" data-project-id="tail_who_is_bigger">
+                        <div class="carousel-icon"></div>
+                        <button class="card-arrow prev" aria-label="Предыдущее фото">&#10094;</button>
+                        <button class="card-arrow next" aria-label="Следующее фото">&#10095;</button>
+                        <img src="/media/tail_who_is_bigger/01.jpg" alt="Кто больше?" class="project-card-img">
+                        <video class="project-card-video" muted loop playsinline style="display: none;"></video>
+                        <div class="item-overlay">
+                            <div class="item-text">Чеченская сказка <br><strong>"Кто больше?"</strong></div>
+                        </div>
+                    </div>
+
+                    <div class="gallery-item" data-project-id="painters_book_diary_monstera">
+                        <div class="carousel-icon"></div>
+                        <button class="card-arrow prev" aria-label="Предыдущее фото">&#10094;</button>
+                        <button class="card-arrow next" aria-label="Следующее фото">&#10095;</button>
+                        <img src="/media/painters_book_diary_monstera/01.jpg" alt="Дневник монстеры" class="project-card-img">
+                        <video class="project-card-video" muted loop playsinline style="display: none;"></video>
+                        <div class="item-overlay">
+                            <div class="item-text">Книга художника <br><strong>"Дневник монстеры"</strong></div>
+                        </div>
+                    </div>
+
+                </div>
+            </div>  
+
+            <!-- Секция CV -->
+            <div class="artist-statement">
+                <div class="about-me-section">
+                    <div class="about-me-title"><p class="project-title">cv</p></div>
+                    <div class="cv-description">
+                        <div class="cv-name-and-education">
+                            <div class="cv-name"><p class="cv-description-paragraf"><strong>Алякина Ирина, 2001 г.р.</strong></p></div>
+                            <div class="cv-education">
+                                <p class="cv-description-paragraf"><b>Образование:</b></p>
+                                <p class="cv-description-paragraf">2021–н.в. Санкт-Петербургская Академия Художеств им. И.Е. Репина, факультет графики</p>
+                                <p class="cv-description-paragraf">2017–2021 Чебоксарское художественное училище, факультет живописи</p>
+                            </div>
+                        </div>
+                        <div class="cv-exhibition">
+                            <p class="cv-description-paragraf"><b>Избранные выставки и достижения:</b></p>
+                            <p class="cv-description-paragraf">
+                                2026 — персональная выставка "Далеко и близко", г. Новочебоксарск, 11.09.2026-11.10.2026
+                            </p>
+                            <p class="cv-description-paragraf">
+                                2026 —  участие в выставке "Палитра России", Санкт-Петербург, Большая морская, 38
+                            </p>
+                            <p class="cv-description-paragraf">
+                                2025 — 2 место в Диджитал-Баттле в рамках Всероссийского конкурса студенческих работ «Сытинское дело»
+                            </p>
+                            <p class="cv-description-paragraf">
+                                2025 — участие в 1 Международной Биеннале печатной графики «Голос гор» г. Грозный
+                            </p>
+                            <p class="cv-description-paragraf">
+                                2024 — персональная выставка «В Облаках» в Санкт-Петербургской Академии художеств имени Ильи Репина
+                            </p>
+                            <p class="cv-description-paragraf">
+                                2024 — участие в Молодежной выставке г. Новочебоксарск
+                            </p>
+                            <p class="cv-description-paragraf">
+                                2024 — участие во Всероссийской студенческой выставке-конкурсе графики «Графические миры», 3 место в номинации «Дизайн книги»
+                            </p>
+                            <p class="cv-description-paragraf">
+                                2023 — участие в выставке «Русская литература в иллюстрациях студентов Санкт-Петербургской академии художеств», г. Санкт-Петербург
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Контакты -->
+            <div class="third-block">
+                <div id="contacts" class="contact-to-me-block">
+                    <div class="contact-to-me-section">
+                        <h1 class="home-hero-title">
+                            <span class="block-connect">Свяжитесь</span>
+                            <span class="block-connect">со мной</span>
+                        </h1>
+                    </div>
+                    <div class="contact-to-me-section">
+                        <p class="contact-form-message">Для сотрудничества, приобретения работ или просто обсуждения искусства</p>
+                    </div>
+                    <div class="contact-to-me-section">
+                        <p class="contact-form-message">Познакомиться с моими работами можно <a href="/catalog.html">здесь</a></p>
+                    </div>
+                    <div class="social-networks-buttons">
+                        <button class="telegram-button">
+                            <a class="telegram-button" href="https://t.me/irina_alyakina">Telegram</a>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <footer class="end-of-page">
+                <div class="footer-container">
+                    <div class="main-title-information">
+                        <div class="footer-logo-block">
+                            <a class="footer-icon-link" href="#" aria-label="наверх">
+                                <img src="nesessary/icons/icons8-стрелка-вверх-56.png" alt="наверх" class="footer-icon-img">
+                            </a>
+                        </div>
+                        <div class="other-main-title-information">
+                            <p class="name-privicy-policy"><i>© 2026 ALYAKINA. Все права защищены.</i></p>
+                        </div>
+                    </div>
+                </div>
+            </footer>
+        </main>
+    </div>
+
+    <!-- Модальное окно просмотра -->
+    <div id="author-modal" class="modal">
+        <span class="close" id="close-author-modal">&times;</span>
+        <div class="modal-content-wrapper">
+            <img class="modal-content" id="author-modal-img" src="" alt="Увеличенное изображение">
+        </div>
+    </div>
+
+    <!-- Модальное окно определения города -->
+    <div id="city-popup" class="city-popup hidden">
+        <div class="city-popup-content">
+            <button id="close-city-popup" class="city-popup-close" aria-label="Закрыть">&times;</button>
+            <p id="city-popup-text" class="city-popup-text">Определяем ваш город...</p>
+        </div>
+    </div>
+
+    <script src="script.js"></script>
+</body>
+</html>

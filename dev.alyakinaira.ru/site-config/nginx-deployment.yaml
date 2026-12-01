@@ -1,0 +1,85 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+    name: nginx-deployment
+    namespace: for-painter-dev
+    labels:
+        app: nginx
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: nginx
+  template:
+    metadata:
+      labels:
+        app: nginx
+    spec:
+        containers:
+        - image: nginx:1.27-alpine
+          name: web-nginx
+          ports:
+          - containerPort: 80
+            protocol: TCP
+          resources:
+            limits:
+              cpu: "250m"
+              memory: "256M"
+          volumeMounts:
+          - name: nginx-config-volume
+            mountPath: /etc/nginx/conf.d
+          - name: gallery-media-volume
+            mountPath: /usr/share/nginx/html
+          - name: nginx-auth-volume
+            mountPath: /etc/nginx/auth
+            readOnly: true
+        volumes:
+        - name: nginx-config-volume
+          configMap:
+              name: nginx-config-for-painter
+        - name: gallery-media-volume
+          persistentVolumeClaim:
+            claimName: gallery-media-pvc
+        - name: nginx-auth-volume
+          secret:
+            secretName: nginx-basic-auth
+---
+apiVersion: v1
+kind: Service
+metadata:
+    name: nginx-service # 👈 Важно: именно это имя Nginx будет искать в сети кластера
+    namespace: for-painter-dev
+spec:
+    selector:
+      app: nginx # Связывает Сервис с Подом из Деплоймента выше
+    ports:
+    - protocol: TCP
+      port: 80      # Порт, который слушает Сервис
+      targetPort: 80 # Внутренний порт контейнера Flask
+    type: ClusterIP
+
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: nginx-ingress
+  namespace: for-painter-dev
+  annotations:
+    nginx.org/ssl-redirect: "true"
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts:
+        - dev.alyakinaira.ru
+      secretName: dev-alyakinaira-tls
+  rules:
+    - host: dev.alyakinaira.ru
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: nginx-service
+                port:
+                  number: 80

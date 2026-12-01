@@ -1,0 +1,94 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+    namespace: for-painter-dev
+    name: nginx-config-for-painter
+data:
+    site.conf: |
+        server {
+            listen 80;
+            server_name localhost dev.alyakinaira.ru;
+            try_files $uri $uri/ =404;
+
+            # Закрываем весь тестовый стенд паролем
+            auth_basic "Restricted Dev Environment";
+            auth_basic_user_file /etc/nginx/auth/.htpasswd;
+
+            # Запрещаем поисковикам индексировать тестовый сайт
+            add_header X-Robots-Tag "noindex, nofollow, noarchive, nosnippet" always;
+
+            set_real_ip_from  10.233.0.0/16;
+            real_ip_header    X-Forwarded-For;
+            real_ip_recursive on;
+
+            root /usr/share/nginx/html;
+            index index.html;
+
+            location /project/ {
+                proxy_pass http://proxy-cache:8001; # http://gallery:8000;
+                proxy_set_header Host $host;
+                proxy_set_header X-Real-IP $remote_addr;
+                proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+                proxy_set_header X-Forwarded-Proto $scheme;
+            }
+
+            location /api/catalog/ {
+                proxy_pass http://catalog-service:8002;
+                proxy_set_header Host $host;
+                proxy_set_header X-Real-IP $remote_addr;
+                proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+                proxy_set_header X-Forwarded-Proto $scheme;
+            }
+
+            location /api/catalog/items {
+                proxy_pass http://catalog-service:8002;
+                proxy_set_header Host $host;
+                proxy_set_header X-Real-IP $remote_addr;
+                proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+                proxy_set_header X-Forwarded-Proto $scheme;
+            }
+
+            location /api/orders {
+                proxy_pass http://order-service:8003;
+                proxy_http_version 1.1;
+                proxy_set_header Host $host;
+                proxy_set_header X-Real-IP $remote_addr;
+                proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+                proxy_set_header X-Forwarded-Proto $scheme;
+            }
+
+            location /api/cart/ {
+                proxy_pass http://order-service:8003;
+                proxy_http_version 1.1;
+                proxy_set_header Host $host;
+                proxy_set_header X-Real-IP $remote_addr;
+                proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+                proxy_set_header X-Forwarded-Proto $scheme;
+            }
+
+            location /api/ {
+                proxy_pass http://proxy-cache:8001; # http://gallery:8000;
+                proxy_set_header Host $host;
+                proxy_set_header X-Real-IP $remote_addr;
+                proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+                proxy_set_header X-Forwarded-Proto $scheme;
+            }
+
+            location /media/ {
+                proxy_pass http://proxy-cache:8001; # http://gallery:8000;
+                proxy_set_header Host $host;
+                proxy_set_header X-Real-IP $remote_addr;
+                proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+                proxy_set_header X-Forwarded-Proto $scheme;
+
+                proxy_buffers 16 256k;          # Выделяем 16 буферов по 256 КБ под оперативную память
+                proxy_buffer_size 256k;         # Стартовый размер буфера для заголовков
+                proxy_busy_buffers_size 512k;   # Максимальный размер буфера при высокой нагрузке
+            }
+
+            location /app/media/nesessary/images/ {
+                alias /usr/share/nginx/html/nesessary/images/;
+                try_files $uri $uri/ =404;
+            }
+
+        }

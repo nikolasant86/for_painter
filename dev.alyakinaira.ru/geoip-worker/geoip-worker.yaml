@@ -1,0 +1,51 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: geoip-worker-deployment
+  namespace: for-painter-dev
+  labels:
+    app: geoip-worker
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: geoip-worker
+  template:
+    metadata:
+      labels:
+        app: geoip-worker
+    spec:
+      containers:
+        - name: geoip-worker
+          image: nikolavasant/alyakinaira-geoip-worker:v1.0.1
+          env:
+            - name: LOG_LEVEL
+              value: "INFO"
+            - name: GEOIP_TIMEOUT
+              value: "2.5"
+            - name: GEOIP_PROVIDERS
+              value: "ipwho.is,ipapi.co,ipinfo.io,ip-api.com"
+            - name: KAFKA_BOOTSTRAP_SERVERS
+              value: "kafka-service:9092"
+            - name: KAFKA_GEOIP_TOPIC
+              value: "geoip_requests"
+            - name: KAFKA_GROUP_ID
+              value: "geoip-worker-group"
+            - name: REDIS_HOST
+              value: "redis-cache-service"
+            - name: REDIS_PORT
+              value: "6379"
+            - name: LOCATION_CACHE_TTL
+              value: "7200"
+            - name: REDIS_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: redis-credentials
+                  key: redis-password
+          resources:
+            requests:
+              cpu: "50m"
+              memory: "64Mi"
+            limits:
+              cpu: "200m"
+              memory: "128Mi"

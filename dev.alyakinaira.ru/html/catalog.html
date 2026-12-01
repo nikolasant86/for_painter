@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Алякина Ирина | Мои работы</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="icon" type="image/png" href="favicon.png">
+</head>
+<body>
+    <div class="first-block">
+        <div class="navigation-pannel">
+            <nav class="navigation-pannel">
+                <div class="in-navigation-pannel">
+                    <div class="logotip-button">
+                        <a class="logotip" href="/">
+                            ALYAKINA
+                        </a>
+                        <button class="menu-toggle" aria-label="Открыть меню">☰</button>
+                        <div class="navigation-buttons">
+                            <a class="projects-button" href="/#projects"><span>К</span><span>Н</span><span>И</span><span>Ж</span><span>Н</span><span>Ы</span><span>Е</span> <span>П</span><span>Р</span><span>О</span><span>Е</span><span>К</span><span>Т</span><span>Ы</span></a>
+                            <a class="about-button" href="/#artist-statement"><span>О</span><span>Б</span><span>О</span> <span>М</span><span>Н</span><span>Е</span></a>
+                            <a class="catalog-button" href="/catalog.html"><span>К</span><span>А</span><span>Т</span><span>А</span><span>Л</span><span>О</span><span>Г</span></a>
+                            <a class="contacts-button" href="/#contacts"><span>К</span><span>О</span><span>Н</span><span>Т</span><span>А</span><span>К</span><span>Т</span><span>Ы</span></a>
+                            <button id="open-cart-btn" class="cart-nav-btn" type="button">
+                                К О Р З И Н А (<span id="cart-count">0</span>)
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </nav>
+        </div>
+    </div>
+
+    <div class="second-block">
+        <!-- Карточки картин подгружаются динамически из catalog-service (FastAPI) -->
+        <main id="catalog-grid" class="gallery-container">
+            <p style="text-align: center; width: 100%; color: #8c8c8c;">Загрузка каталога...</p>
+        </main>
+    </div>
+
+    <!-- === МОДАЛЬНОЕ ОКНО ПРОСМОТРА КАРТИНЫ === -->
+    <div id="art-modal" class="custom-modal" tabindex="-1">
+        <div class="custom-modal-content">
+            <span class="custom-modal-close">&times;</span>
+            <div class="custom-modal-media">
+                <img id="modal-target-img" src="" alt="">
+            </div>
+            <div class="custom-modal-info">
+                <h2 id="modal-target-title" class="m-title"></h2>
+                <div id="modal-target-author" class="m-author"></div>
+                <div id="modal-target-size" class="m-size-badge"></div>
+                <div id="modal-target-material" class="m-material"></div>
+                <div id="modal-target-status" class="m-status">• В наличии</div>
+                <div id="modal-target-price" class="m-price"></div>
+                <button id="modal-add-to-cart-btn" class="m-buy-btn" type="button">
+                    Добавить в корзину
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- === МОДАЛЬНОЕ ОКНО КОРЗИНЫ И ОФОРМЛЕНИЯ ЗАКАЗА === -->
+    <div id="cart-modal" class="custom-modal" tabindex="-1">
+        <div class="custom-modal-content cart-modal-layout">
+            <span id="close-cart-modal" class="custom-modal-close">&times;</span>
+
+            <div class="cart-modal-body">
+                <h2 class="m-title">Ваша корзина</h2>
+                <p class="m-author">Каждая работа представлена в единственном экземпляре</p>
+
+                <div id="cart-items-list" class="cart-items-list">
+                    <p class="cart-empty-msg">Корзина пока пуста</p>
+                </div>
+
+                <div id="cart-summary" class="cart-summary hidden">
+                    <span>Итого к оплате:</span>
+                    <span id="cart-total-price" class="cart-total-value">0 руб.</span>
+                </div>
+
+                <form id="order-form" class="order-form hidden">
+                    <input type="text" id="customer-name" class="order-input" placeholder="Ваше имя *" required>
+                    <input type="text" id="customer-contact" class="order-input" placeholder="Телефон, Telegram или Email *" required>
+                    <textarea id="customer-comment" class="order-input order-textarea" placeholder="Пожелания по доставке или оформлению (необязательно)"></textarea>
+                    <button type="submit" id="submit-order-btn" class="m-buy-btn" style="width: 100%;">
+                        Оформить заказ
+                    </button>
+                </form>
+
+                <div id="order-status-msg" class="order-status-msg"></div>
+            </div>
+        </div>
+    </div>
+
+    <footer class="end-of-page">
+        <div class="footer-logo-block">
+            <a href="#" class="footer-icon-link" aria-label="Наверх">
+                <img src="nesessary/icons/icons8-стрелка-вверх-56.png" alt="наверх" class="footer-icon-img">
+            </a>
+        </div>
+        <p style="text-align: center; font-size: 14px; color: #8c8c8c;">&copy; 2026 ALYAKINA. Все права защищены.</p>
+    </footer>
+
+    <script src="script.js"></script>
+</body>
+</html>
