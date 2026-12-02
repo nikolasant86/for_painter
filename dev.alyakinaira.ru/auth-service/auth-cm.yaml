@@ -1,0 +1,19 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: auth-service-config
+  namespace: for-painter-dev
+data:
+  ENVIRONMENT: "dev"
+  API_PREFIX: "/api/auth"
+  FRONTEND_URL: "https://alyakinaira.ru"
+  POSTGRES_HOST: "192.168.1.180"      # IP-адрес сервера с postgres-main
+  POSTGRES_PORT: "5432"
+  POSTGRES_DB: "auth_db_dev"
+  POSTGRES_USER: "auth_user_dev"
+  JWT_ALGORITHM: "HS256"
+  ACCESS_TOKEN_EXPIRE_MINUTES: "15"
+  REFRESH_TOKEN_EXPIRE_DAYS: "7"
+  VERIFY_EMAIL_TOKEN_EXPIRE_HOURS: "24"
+  KAFKA_BOOTSTRAP_SERVERS: "kafka-service:9092"
+  KAFKA_AUTH_EVENTS_TOPIC: "auth_events"

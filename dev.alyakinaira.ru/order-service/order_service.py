@@ -1,5 +1,6 @@
 import json
 import os
+import logging
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
@@ -86,9 +87,13 @@ class OrderOut(BaseModel):
 # --- Жизненный цикл приложения ---
 kafka_producer: Optional[AIOKafkaProducer] = None
 
+class HealthCheckFilter(logging.Filter):
+    def filter(self, record: logging.LogRecord) -> bool:
+        return "GET /health" not in record.getMessage()
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    logging.getLogger("uvicorn.access").addFilter(HealthCheckFilter())
     global kafka_producer
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)

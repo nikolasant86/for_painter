@@ -30,6 +30,10 @@ KAFKA_ORDER_TOPIC = os.environ.get("KAFKA_ORDER_TOPIC", "order_events")
 KAFKA_GROUP_ID = os.environ.get("KAFKA_GROUP_ID", "catalog-service-group")
 
 # 🌟 2. НАСТРОЙКА ЛОГИРОВАНИЯ
+class HealthCheckFilter(logging.Filter):
+    def filter(self, record: logging.LogRecord) -> bool:
+        return "GET /health" not in record.getMessage()
+
 log_formatter = logging.Formatter(
     '[%(asctime)s] [%(process)d] [%(levelname)s] [CATALOG-SERVICE] %(message)s',
     datefmt='%Y-%m-%d %H:%M:%S %z'
@@ -261,6 +265,8 @@ def get_client_ip(request: Request) -> str:
     if xff:
         return xff.split(",")[0].strip()
     return request.client.host if request.client else "Unknown IP"
+
+logging.getLogger("uvicorn.access").addFilter(HealthCheckFilter())
 
 
 # 🌟 7. ЭНДПОИНТЫ API
