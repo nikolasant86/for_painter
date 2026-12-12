@@ -1,0 +1,41 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: notification-service-config
+  namespace: for-painter-dev
+data:
+  NOTIFICATION_PORT: "8007"
+  LOG_LEVEL: "INFO"
+  TEMPLATES_DIR: "/app/templates"
+
+  # База данных dev-окружения
+  DB_HOST: "192.168.1.180"
+  DB_PORT: "5432"
+  DB_NAME: "note_db_dev"
+  DB_USER: "note_user_dev"
+
+  # Kafka
+  KAFKA_BOOTSTRAP_SERVERS: "kafka-service:9092"
+  KAFKA_AUTH_EVENTS_TOPIC: "auth_events"
+  KAFKA_ORDER_TOPIC: "order_events"
+  KAFKA_PAYMENT_TOPIC: "payment_events"
+  KAFKA_GROUP_ID: "notification-service-group"
+
+  # Смежные сервисы внутри кластера
+  ORDER_SERVICE_URL: "http://order-service:8003"
+  CATALOG_SERVICE_URL: "http://catalog-service:8002"
+
+  # Почтовый сервер Stalwart Mail (через HAProxy по внешнему домену для PROXY protocol v2 и TLS SNI)
+  SMTP_HOST: "mail.alyakinaira.ru"
+  SMTP_PORT: "465"
+  SMTP_USE_TLS: "true"
+  SMTP_USERNAME: "noreply@alyakinaira.ru"
+  SMTP_FROM_NAME: "Ирина Алякина — Художник-иллюстратор"
+  ADMIN_EMAIL: "Irina@alyakinaira.ru"
+
+  # Имена файлов шаблонов (для удобства навигации и расширения)
+  TEMPLATE_USER_VERIFY_EMAIL: "user_verify_email.html"
+  TEMPLATE_USER_ORDER_CREATED: "user_order_created.html"
+  TEMPLATE_USER_ORDER_PAID: "user_order_paid.html"
+  TEMPLATE_USER_ORDER_CANCELLED: "user_order_cancelled.html"
+  TEMPLATE_ADMIN_ORDER_PAID: "admin_order_paid.html"

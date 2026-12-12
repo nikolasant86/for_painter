@@ -11,8 +11,10 @@ data:
   DB_NAME: "catalog_db_dev"
   DB_USER: "catalog_user_dev"
   KAFKA_BOOTSTRAP_SERVERS: "kafka-service:9092"
+  KAFKA_CART_TOPIC: "cart_events"
   KAFKA_CATALOG_TOPIC: "catalog_events"
   KAFKA_ORDER_TOPIC: "order_events"
+  KAFKA_PAYMENT_TOPIC: "payment_events"
   KAFKA_GROUP_ID: "catalog-service-group"
 ---
 apiVersion: apps/v1
@@ -23,7 +25,7 @@ metadata:
   labels:
     app: catalog-service
 spec:
-  replicas: 2
+  replicas: 1
   selector:
     matchLabels:
       app: catalog-service
@@ -32,9 +34,29 @@ spec:
       labels:
         app: catalog-service
     spec:
+      initContainers:
+        - name: catalog-db-migrate
+          image: nikolavasant/alyakinaira-catalog-service:1.0.6
+          command: ["alembic", "upgrade", "head"]
+          envFrom:
+            - configMapRef:
+                name: catalog-service-config
+          env:
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: catalog-db-credentials
+                  key: db-password
+          resources:
+            requests:
+              cpu: "50m"
+              memory: "64Mi"
+            limits:
+              cpu: "200m"
+              memory: "128Mi"
       containers:
         - name: catalog-service
-          image: nikolavasant/alyakinaira-catalog-service:1.0.2
+          image: nikolavasant/alyakinaira-catalog-service:1.0.6
           ports:
             - containerPort: 8002
           envFrom:
@@ -64,7 +86,7 @@ spec:
               memory: "64Mi"
             limits:
               cpu: "200m"
-              memory: "128Mi"
+              memory: "256Mi"
 ---
 apiVersion: v1
 kind: Service

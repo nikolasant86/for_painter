@@ -4,8 +4,21 @@ metadata:
   name: order-service-config
   namespace: for-painter-dev
 data:
+  ORDER_PORT: "8003"
+  LOG_LEVEL: "INFO"
+  DB_HOST: "192.168.1.180"
+  DB_PORT: "5432"
+  DB_NAME: "orders_db_dev"
+  DB_USER: "orders_user_dev"
   KAFKA_BOOTSTRAP_SERVERS: "kafka-service:9092"
   KAFKA_ORDER_TOPIC: "order_events"
+  CART_SERVICE_URL: "http://cart-service:8005"
+  SESSION_COOKIE_NAME: "cart_session_id"
+  ORDER_PAYMENT_HOURS: "24"
+  JWT_ALGORITHM: "HS256"
+  KAFKA_PAYMENT_TOPIC: "payment_events"
+  KAFKA_GROUP_ID: "order-service-group"
+  PAYMENT_SERVICE_URL: "http://payment-service:8006"
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -24,9 +37,39 @@ spec:
       labels:
         app: order-service
     spec:
+      initContainers:
+        - name: order-db-migrate
+          image: nikolavasant/alyakinaira-order-service:1.0.20
+          command: ["alembic", "upgrade", "head"]
+          envFrom:
+            - configMapRef:
+                name: order-service-config
+          env:
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: order-service-secret
+                  key: DATABASE_URL
+            - name: INTERNAL_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: order-service-secret
+                  key: INTERNAL_API_KEY
+            - name: JWT_SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: order-service-secret
+                  key: JWT_SECRET_KEY
+          resources:
+            requests:
+              cpu: "50m"
+              memory: "64Mi"
+            limits:
+              cpu: "200m"
+              memory: "128Mi"
       containers:
         - name: order-service
-          image: nikolavasant/alyakinaira-order-service:1.0.2
+          image: nikolavasant/alyakinaira-order-service:1.0.20
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 8003
@@ -39,6 +82,16 @@ spec:
                 secretKeyRef:
                   name: order-service-secret
                   key: DATABASE_URL
+            - name: INTERNAL_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: order-service-secret
+                  key: INTERNAL_API_KEY
+            - name: JWT_SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: order-service-secret
+                  key: JWT_SECRET_KEY
           livenessProbe:
             httpGet:
               path: /health
@@ -73,3 +126,4 @@ spec:
       port: 8003
       targetPort: 8003
   type: ClusterIP
+

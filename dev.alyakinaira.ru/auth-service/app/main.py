@@ -31,8 +31,8 @@ app = FastAPI(
     openapi_url="/api/auth/openapi.json" if settings.ENVIRONMENT == "dev" else None,
 )
 
-app.include_router(auth_router, prefix=settings.API_PREFIX, tags=["auth"])
-
+app.include_router(auth_router, prefix="/api/v1/auth", tags=["auth-v1"])
+app.include_router(auth_router, prefix="/api/auth", tags=["auth-legacy"], include_in_schema=False)
 
 @app.get("/health", tags=["health"])
 async def health_check() -> dict[str, str]:

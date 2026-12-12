@@ -17,7 +17,7 @@ spec:
     spec:
       initContainers:
         - name: alembic-migrations
-          image: docker.io/nikolavasant/alyakinaira-auth-service:1.0.3
+          image: nikolavasant/alyakinaira-auth-service:1.0.4
           command: ["alembic", "upgrade", "head"]
           envFrom:
             - configMapRef:
@@ -26,7 +26,7 @@ spec:
                 name: auth-service-secret
       containers:
         - name: auth-service
-          image: docker.io/nikolavasant/alyakinaira-auth-service:1.0.3
+          image: nikolavasant/alyakinaira-auth-service:1.0.4
           ports:
             - containerPort: 8004
           envFrom:

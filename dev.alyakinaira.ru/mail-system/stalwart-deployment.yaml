@@ -1,0 +1,126 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: stalwart-mail
+  namespace: mail-system
+  labels:
+    app: stalwart-mail
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: stalwart-mail
+  template:
+    metadata:
+      labels:
+        app: stalwart-mail
+    spec:
+      containers:
+        - name: stalwart
+          image: ghcr.io/stalwartlabs/stalwart:latest
+          ports:
+            - name: smtp
+              containerPort: 25
+            - name: submissions
+              containerPort: 465
+            - name: submission
+              containerPort: 587
+            - name: imaps
+              containerPort: 993
+            - name: http
+              containerPort: 8080
+          volumeMounts:
+            - name: config-volume
+              mountPath: /etc/stalwart/config.json
+              subPath: config.json
+              readOnly: true
+            - name: tls-certs
+              mountPath: /etc/stalwart/certs
+              readOnly: true
+          readinessProbe:
+            tcpSocket:
+              port: 8080
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            tcpSocket:
+              port: 8080
+            initialDelaySeconds: 15
+            periodSeconds: 20
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "128Mi"
+            limits:
+              cpu: "500m"
+              memory: "384Mi"
+      volumes:
+        - name: config-volume
+          secret:
+            secretName: stalwart-secret
+        - name: tls-certs
+          secret:
+            secretName: mail-alyakinaira-tls
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: stalwart-mail
+  namespace: mail-system
+spec:
+  type: NodePort
+  selector:
+    app: stalwart-mail
+  ports:
+    - name: smtp
+      protocol: TCP
+      port: 25
+      targetPort: 25
+      nodePort: 30025
+    - name: submissions
+      protocol: TCP
+      port: 465
+      targetPort: 465
+      nodePort: 30465
+    - name: submission
+      protocol: TCP
+      port: 587
+      targetPort: 587
+      nodePort: 30587
+    - name: imaps
+      protocol: TCP
+      port: 993
+      targetPort: 993
+      nodePort: 30993
+    - name: http
+      protocol: TCP
+      port: 8080
+      targetPort: 8080
+      nodePort: 31880
+---
+# Внутри Ingress:
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: stalwart-ingress
+  namespace: mail-system
+  annotations:
+    nginx.org/ssl-redirect: "true"
+    nginx.org/client-max-body-size: "50m"
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts:
+        - mail.alyakinaira.ru
+      secretName: mail-alyakinaira-tls
+  rules:
+    - host: mail.alyakinaira.ru
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: stalwart-mail
+                port:
+                  number: 8080

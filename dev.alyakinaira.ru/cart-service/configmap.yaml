@@ -1,0 +1,20 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: cart-service-config
+  namespace: for-painter-dev
+data:
+  PROJECT_NAME: "Alyakina Cart Service"
+  API_V1_PREFIX: "/api/v1"
+  PORT: "8005"
+  KAFKA_BOOTSTRAP_SERVERS: "kafka-service:9092"
+  KAFKA_CART_TOPIC: "cart_events"
+  KAFKA_ORDER_TOPIC: "order_events"
+  KAFKA_CATALOG_TOPIC: "catalog_events"
+  KAFKA_GROUP_ID: "cart-service-group"
+  CATALOG_SERVICE_URL: "http://catalog-service:8002"
+  JWT_ALGORITHM: "HS256"
+  RESERVATION_TTL_MINUTES: "20"
+  EXPIRATION_CHECK_INTERVAL_SECONDS: "15"
+  SESSION_COOKIE_NAME: "cart_session_id"
+  SESSION_COOKIE_MAX_AGE: "86400"

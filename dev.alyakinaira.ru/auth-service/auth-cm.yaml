@@ -6,7 +6,7 @@ metadata:
 data:
   ENVIRONMENT: "dev"
   API_PREFIX: "/api/auth"
-  FRONTEND_URL: "https://alyakinaira.ru"
+  FRONTEND_URL: "https://dev.alyakinaira.ru"
   POSTGRES_HOST: "192.168.1.180"      # IP-адрес сервера с postgres-main
   POSTGRES_PORT: "5432"
   POSTGRES_DB: "auth_db_dev"

@@ -1,0 +1,97 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: notification-service-deployment
+  namespace: for-painter-dev
+  labels:
+    app: notification-service
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: notification-service
+  template:
+    metadata:
+      labels:
+        app: notification-service
+    spec:
+      hostAliases:
+        - ip: "192.168.1.100"
+          hostnames:
+            - "mail.alyakinaira.ru"
+      initContainers:
+        - name: notification-db-migrate
+          image: nikolavasant/alyakinaira-notification-service:1.0.3
+          command: ["alembic", "upgrade", "head"]
+          envFrom:
+            - configMapRef:
+                name: notification-service-config
+          env:
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: notification-service-credentials
+                  key: db-password
+          resources:
+            requests:
+              cpu: "50m"
+              memory: "64Mi"
+            limits:
+              cpu: "200m"
+              memory: "128Mi"
+      containers:
+        - name: notification-service
+          image: nikolavasant/alyakinaira-notification-service:1.0.3
+          ports:
+            - containerPort: 8007
+          envFrom:
+            - configMapRef:
+                name: notification-service-config
+          env:
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: notification-service-credentials
+                  key: db-password
+            - name: SMTP_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: notification-service-credentials
+                  key: smtp-password
+          volumeMounts:
+            - name: email-templates-volume
+              mountPath: /app/templates
+              readOnly: true
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8007
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8007
+            initialDelaySeconds: 15
+            periodSeconds: 20
+          resources:
+            requests:
+              cpu: "50m"
+              memory: "96Mi"
+            limits:
+              cpu: "250m"
+              memory: "256Mi"
+      volumes:
+        - name: email-templates-volume
+          projected:
+            sources:
+              - configMap:
+                  name: tpl-admin-order-paid
+              - configMap:
+                  name: tpl-user-verify-email
+              - configMap:
+                  name: tpl-user-order-created
+              - configMap:
+                  name: tpl-user-order-paid
+              - configMap:
+                  name: tpl-user-order-cancelled

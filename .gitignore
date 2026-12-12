@@ -1,0 +1,17 @@
+dev.alyakinaira.ru/api_endpoints.md
+alyakinaira.ru/site-config/redis/redis-secret.yaml
+alyakinaira.ru/monitoring/secret.yaml
+dev.alyakinaira.ru/auth-service/.env
+dev.alyakinaira.ru/auth-service/alembic/__pycache__/
+dev.alyakinaira.ru/auth-service/secret.yaml
+dev.alyakinaira.ru/cart-service/.env
+dev.alyakinaira.ru/cart-service/pyproject.toml
+dev.alyakinaira.ru/cart-service/secret.yaml
+dev.alyakinaira.ru/catalog-service/__pycache__/
+dev.alyakinaira.ru/html/nesessary/
+dev.alyakinaira.ru/order-service/secret.yaml
+dev.alyakinaira.ru/redis/redis-secret.yaml
+dev.alyakinaira.ru/mail-system/main
+dev.alyakinaira.ru/mail-system/secret.yaml
+dev.alyakinaira.ru/notification-service/secret.yaml
+dev.alyakinaira.ru/payment-service/secret.yaml

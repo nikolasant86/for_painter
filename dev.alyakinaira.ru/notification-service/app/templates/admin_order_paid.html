@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <title>Новая покупка — Заказ №{{ order_id }}</title>
+</head>
+<body style="margin:0;padding:0;background-color:#f6f4f0;font-family:'Helvetica Neue',Arial,sans-serif;color:#2c2a29;">
+  <table width="100%" cellpadding="0" cellspacing="0" style="background-color:#f6f4f0;padding:32px 16px;">
+    <tr>
+      <td align="center">
+        <table width="600" cellpadding="0" cellspacing="0" style="background-color:#ffffff;border-radius:12px;overflow:hidden;box-shadow:0 4px 16px rgba(0,0,0,0.06);">
+          <tr>
+            <td style="background-color:#2f4858;padding:24px 32px;color:#ffffff;">
+              <p style="margin:0;font-size:12px;letter-spacing:2px;text-transform:uppercase;opacity:0.85;">Уведомление галереи</p>
+              <h1 style="margin:8px 0 0;font-size:22px;font-weight:600;">Приобретена работа — Заказ №{{ order_id }}</h1>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:28px 32px;">
+              <p style="margin:0 0 20px;font-size:15px;line-height:1.5;">
+                Здравствуйте, Ирина! Поступила оплата по заказу <strong>№{{ order_id }}</strong> ({{ paid_at }}).
+              </p>
+
+              <h3 style="margin:0 0 12px;font-size:15px;color:#2f4858;border-bottom:1px solid #ece8e1;padding-bottom:6px;">Приобретённые работы</h3>
+              <table width="100%" cellpadding="0" cellspacing="0" style="margin-bottom:20px;">
+                {% for item in items %}
+                <tr>
+                  <td style="padding:10px 0;border-bottom:1px solid #f2efe9;">
+                    <div style="font-size:15px;font-weight:600;color:#1f1e1d;">«{{ item.title }}»</div>
+                    <div style="font-size:13px;color:#6e6a66;margin-top:3px;">
+                      ID работы: #{{ item.artwork_id }}
+                      {% if item.medium %} • {{ item.medium }}{% endif %}
+                      {% if item.dimensions %} • {{ item.dimensions }}{% endif %}
+                      {% if item.packaging %} • Упаковка: {{ item.packaging }}{% endif %}
+                    </div>
+                  </td>
+                  <td align="right" style="padding:10px 0;border-bottom:1px solid #f2efe9;font-size:15px;font-weight:600;white-space:nowrap;">
+                    {% if item.price %}{{ item.price }} {{ currency }}{% endif %}
+                  </td>
+                </tr>
+                {% endfor %}
+                <tr>
+                  <td style="padding:14px 0 0;font-size:15px;font-weight:600;">Итого оплачено:</td>
+                  <td align="right" style="padding:14px 0 0;font-size:17px;font-weight:700;color:#2f4858;">{{ total_amount }} {{ currency }}</td>
+                </tr>
+              </table>
+
+              <h3 style="margin:0 0 12px;font-size:15px;color:#2f4858;border-bottom:1px solid #ece8e1;padding-bottom:6px;">Доставка, упаковка и покупатель</h3>
+              <table width="100%" cellpadding="0" cellspacing="0" style="background-color:#faf8f5;border-radius:8px;padding:16px;">
+                <tr>
+                  <td style="padding:4px 0;font-size:14px;color:#6e6a66;width:170px;">Покупатель:</td>
+                  <td style="padding:4px 0;font-size:14px;font-weight:600;">{{ customer_name }}</td>
+                </tr>
+                <tr>
+                  <td style="padding:4px 0;font-size:14px;color:#6e6a66;">Контакт:</td>
+                  <td style="padding:4px 0;font-size:14px;">{{ customer_contact }}</td>
+                </tr>
+                <tr>
+                  <td style="padding:4px 0;font-size:14px;color:#6e6a66;vertical-align:top;">Способ / адрес доставки:</td>
+                  <td style="padding:4px 0;font-size:14px;font-weight:600;">{{ delivery_address }}</td>
+                </tr>
+                <tr>
+                  <td style="padding:4px 0;font-size:14px;color:#6e6a66;vertical-align:top;">Комментарий к заказу:</td>
+                  <td style="padding:4px 0;font-size:14px;">{{ comment }}</td>
+                </tr>
+                <tr>
+                  <td style="padding:4px 0;font-size:14px;color:#6e6a66;">ID платежа:</td>
+                  <td style="padding:4px 0;font-size:13px;color:#6e6a66;">{{ payment_id }}</td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+          <tr>
+            <td style="background-color:#f9f7f3;padding:16px 32px;text-align:center;font-size:12px;color:#8c8782;">
+              Автоматическое уведомление системы заказов alyakinaira.ru
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>
+
