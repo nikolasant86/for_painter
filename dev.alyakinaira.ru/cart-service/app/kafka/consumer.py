@@ -1,15 +1,13 @@
 import asyncio
 import json
-import logging
 from aiokafka import AIOKafkaConsumer
 from pydantic import ValidationError
 from sqlalchemy import delete, select
 from app.core.config import settings
+from app.core.logging import KafkaTraceContext, logger
 from app.db.session import AsyncSessionLocal
 from app.models.cart import Cart, CartItem
 from app.schemas.events import ArtworkForceUnlistedEvent, OrderCreatedEvent
-
-logger = logging.getLogger(__name__)
 
 
 class CartKafkaConsumer:
@@ -75,27 +73,28 @@ class CartKafkaConsumer:
         if not isinstance(raw_payload, dict):
             return
 
-        event_type = raw_payload.get("event")
+        with KafkaTraceContext(raw_payload):
+            event_type = raw_payload.get("event")
 
-        # 1. Заказ успешно создан -> очищаем корзину, НЕ отправляя artwork_released в каталог
-        if event_type == "order_created":
-            try:
-                event = OrderCreatedEvent.model_validate(raw_payload)
-            except ValidationError as exc:
-                logger.warning(f"[KAFKA VALIDATION WARN] Некорректный order_created: {exc}")
-                return
+            # 1. Заказ успешно создан -> очищаем корзину, НЕ отправляя artwork_released в каталог
+            if event_type == "order_created":
+                try:
+                    event = OrderCreatedEvent.model_validate(raw_payload)
+                except ValidationError as exc:
+                    logger.warning(f"[KAFKA VALIDATION WARN] Некорректный order_created: {exc}")
+                    return
 
-            await self._on_order_created(event)
+                await self._on_order_created(event)
 
-        # 2. Админ принудительно снял картину с продажи -> убираем её из корзины
-        elif event_type == "artwork_force_unlisted":
-            try:
-                event = ArtworkForceUnlistedEvent.model_validate(raw_payload)
-            except ValidationError as exc:
-                logger.warning(f"[KAFKA VALIDATION WARN] Некорректный artwork_force_unlisted: {exc}")
-                return
+            # 2. Админ принудительно снял картину с продажи -> убираем её из корзины
+            elif event_type == "artwork_force_unlisted":
+                try:
+                    event = ArtworkForceUnlistedEvent.model_validate(raw_payload)
+                except ValidationError as exc:
+                    logger.warning(f"[KAFKA VALIDATION WARN] Некорректный artwork_force_unlisted: {exc}")
+                    return
 
-            await self._on_artwork_force_unlisted(event)
+                await self._on_artwork_force_unlisted(event)
 
     async def _on_order_created(self, event: OrderCreatedEvent) -> None:
         async with AsyncSessionLocal() as session:
@@ -136,4 +135,3 @@ class CartKafkaConsumer:
 
 
 kafka_consumer = CartKafkaConsumer()
-

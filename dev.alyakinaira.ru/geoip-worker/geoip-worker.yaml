@@ -17,7 +17,7 @@ spec:
     spec:
       containers:
         - name: geoip-worker
-          image: nikolavasant/alyakinaira-geoip-worker:v1.0.1
+          image: nikolavasant/alyakinaira-geoip-worker:v1.0.2
           env:
             - name: LOG_LEVEL
               value: "INFO"

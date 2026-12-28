@@ -1,7 +1,7 @@
 from typing import Any
 import httpx
 from app.core.config import settings
-from app.core.logging import logger
+from app.core.logging import get_trace_headers, logger
 
 
 class OrderClient:
@@ -12,7 +12,7 @@ class OrderClient:
         url = f"{self._base_url}/api/v1/orders/{order_id}"
         try:
             async with httpx.AsyncClient(timeout=5.0) as client:
-                response = await client.get(url)
+                response = await client.get(url, headers=get_trace_headers())
                 if response.status_code == 200:
                     return response.json()
                 logger.warning(
@@ -27,4 +27,3 @@ class OrderClient:
 
 
 order_client = OrderClient()
-

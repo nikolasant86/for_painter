@@ -2,7 +2,7 @@ from decimal import Decimal
 import httpx
 from fastapi import HTTPException, status
 from app.core.config import settings
-from app.core.logging import logger
+from app.core.logging import get_trace_headers, logger
 
 
 class PaymentServiceClient:
@@ -29,7 +29,8 @@ class PaymentServiceClient:
         }
         try:
             async with httpx.AsyncClient(timeout=5.0) as client:
-                response = await client.post(url, json=payload, headers=self.headers)
+                headers = {**self.headers, **get_trace_headers()}
+                response = await client.post(url, json=payload, headers=headers)
                 response.raise_for_status()
                 data = response.json()
                 return data.get("payment_url")

@@ -1,13 +1,11 @@
 import json
-import logging
 from datetime import datetime, timezone
 from typing import Any
 
 from aiokafka import AIOKafkaProducer
 
 from app.core.config import settings
-
-logger = logging.getLogger(__name__)
+from app.core.logging import inject_kafka_context, logger
 
 
 class KafkaEventProducer:
@@ -17,7 +15,7 @@ class KafkaEventProducer:
     async def start(self) -> None:
         self._producer = AIOKafkaProducer(
             bootstrap_servers=settings.KAFKA_BOOTSTRAP_SERVERS,
-            value_serializer=lambda v: json.dumps(v).encode("utf-8"),
+            value_serializer=lambda v: json.dumps(v, ensure_ascii=False).encode("utf-8"),
             key_serializer=lambda k: k.encode("utf-8") if k else None,
             acks="all",
         )
@@ -48,10 +46,11 @@ class KafkaEventProducer:
         }
 
         try:
+            enriched_message = inject_kafka_context(message)
             await self._producer.send_and_wait(
                 topic=settings.KAFKA_AUTH_EVENTS_TOPIC,
                 key=user_id,
-                value=message,
+                value=enriched_message,
             )
             logger.info("Sent Kafka event '%s' for user_id=%s", event_type, user_id)
         except Exception:

@@ -3,7 +3,7 @@ import os
 from aiokafka import AIOKafkaProducer
 from fastapi import HTTPException, status
 from app.core.config import settings
-from app.core.logging import logger
+from app.core.logging import inject_kafka_context, logger
 
 
 class KafkaOrderProducer:
@@ -46,9 +46,10 @@ class KafkaOrderProducer:
                 detail="Kafka producer не инициализирован",
             )
         try:
+            enriched_payload = inject_kafka_context(event_payload)
             await self._producer.send_and_wait(
                 topic=settings.KAFKA_ORDER_TOPIC,
-                value=event_payload,
+                value=enriched_payload,
                 key=key,
             )
         except Exception as exc:

@@ -4,7 +4,7 @@ metadata:
   name: gallery-proxy
   namespace: for-painter-dev
 spec:
-  replicas: 3
+  replicas: 1
   selector:
     matchLabels:
       app: gallery-proxy
@@ -15,7 +15,7 @@ spec:
     spec:
       containers:
       - name: proxy
-        image: nikolavasant/alyakinaira-redis-proxy:v1.0.1
+        image: nikolavasant/alyakinaira-redis-proxy:v1.0.3
         imagePullPolicy: Always
         env:
         - name: ORIGINAL_BACKEND_URL

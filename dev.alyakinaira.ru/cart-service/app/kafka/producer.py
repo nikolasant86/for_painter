@@ -1,12 +1,10 @@
 import json
-import logging
 from datetime import datetime
 from typing import Literal
 from aiokafka import AIOKafkaProducer
 from app.core.config import settings
+from app.core.logging import inject_kafka_context, logger
 from app.schemas.events import ArtworkReleasedEvent, ArtworkReservedEvent
-
-logger = logging.getLogger(__name__)
 
 
 class CartKafkaProducer:
@@ -77,9 +75,10 @@ class CartKafkaProducer:
             return
 
         try:
+            enriched_payload = inject_kafka_context(payload)
             await self._producer.send_and_wait(
                 topic=settings.KAFKA_CART_TOPIC,
-                value=payload,
+                value=enriched_payload,
                 key=key,
             )
             logger.info(
@@ -92,4 +91,3 @@ class CartKafkaProducer:
 
 
 kafka_producer = CartKafkaProducer()
-

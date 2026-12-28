@@ -1,7 +1,7 @@
 from typing import Any
 import httpx
 from app.core.config import settings
-from app.core.logging import logger
+from app.core.logging import get_trace_headers, logger
 
 
 class CatalogClient:
@@ -12,7 +12,7 @@ class CatalogClient:
         url = f"{self._base_url}/api/v1/catalog/items"
         try:
             async with httpx.AsyncClient(timeout=5.0) as client:
-                response = await client.get(url)
+                response = await client.get(url, headers=get_trace_headers())
                 if response.status_code == 200:
                     items = response.json().get("items") or []
                     for item in items:

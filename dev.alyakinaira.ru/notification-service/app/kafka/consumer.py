@@ -3,7 +3,7 @@ import json
 from aiokafka import AIOKafkaConsumer
 
 from app.core.config import settings
-from app.core.logging import logger
+from app.core.logging import KafkaTraceContext, logger
 from app.db.session import async_session_factory
 from app.services.notification_service import NotificationService
 
@@ -68,32 +68,33 @@ class NotificationKafkaConsumer:
         if not isinstance(payload, dict):
             return
 
-        event_name = payload.get("event_type") or payload.get("event")
-        logger.info("[KAFKA EVENT] Топик='%s' | Событие='%s'", topic, event_name)
+        with KafkaTraceContext(payload):
+            event_name = payload.get("event_type") or payload.get("event")
+            logger.info("[KAFKA EVENT] Топик='%s' | Событие='%s'", topic, event_name)
 
-        async with async_session_factory() as session:
-            service = NotificationService(session)
-            try:
-                if topic == settings.KAFKA_AUTH_EVENTS_TOPIC and event_name == "user_registered":
-                    await service.handle_user_registered(payload)
-                elif topic == settings.KAFKA_ORDER_TOPIC:
-                    if event_name == "order_created":
-                        await service.handle_order_created(payload)
-                    elif event_name == "order_paid":
-                        await service.handle_order_paid(payload)
-                    elif event_name == "order_cancelled":
-                        await service.handle_order_cancelled(payload)
-                elif topic == settings.KAFKA_PAYMENT_TOPIC:
-                    if event_name == "order_paid":
-                        await service.handle_order_paid(payload)
-                    elif event_name == "order_cancelled":
-                        await service.handle_order_cancelled(payload)
-            except Exception:
-                logger.exception(
-                    "[EVENT HANDLER ERROR] Ошибка обработки события '%s' из топика '%s'",
-                    event_name,
-                    topic,
-                )
+            async with async_session_factory() as session:
+                service = NotificationService(session)
+                try:
+                    if topic == settings.KAFKA_AUTH_EVENTS_TOPIC and event_name == "user_registered":
+                        await service.handle_user_registered(payload)
+                    elif topic == settings.KAFKA_ORDER_TOPIC:
+                        if event_name == "order_created":
+                            await service.handle_order_created(payload)
+                        elif event_name == "order_paid":
+                            await service.handle_order_paid(payload)
+                        elif event_name == "order_cancelled":
+                            await service.handle_order_cancelled(payload)
+                    elif topic == settings.KAFKA_PAYMENT_TOPIC:
+                        if event_name == "order_paid":
+                            await service.handle_order_paid(payload)
+                        elif event_name == "order_cancelled":
+                            await service.handle_order_cancelled(payload)
+                except Exception:
+                    logger.exception(
+                        "[EVENT HANDLER ERROR] Ошибка обработки события '%s' из топика '%s'",
+                        event_name,
+                        topic,
+                    )
 
 
 kafka_consumer = NotificationKafkaConsumer()

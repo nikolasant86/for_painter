@@ -2,7 +2,7 @@ from decimal import Decimal
 import httpx
 from fastapi import HTTPException, status
 from app.core.config import settings
-from app.core.logging import logger
+from app.core.logging import get_trace_headers, logger
 
 
 class CartServiceClient:
@@ -37,7 +37,8 @@ class CartServiceClient:
         url = f"{self.base_url}/api/v1/cart/internal/items"
         try:
             async with httpx.AsyncClient(timeout=5.0) as client:
-                response = await client.get(url, params=params, headers=self.headers)
+                headers = {**self.headers, **get_trace_headers()}
+                response = await client.get(url, params=params, headers=headers)
                 if response.status_code == status.HTTP_404_NOT_FOUND:
                     return []
                 response.raise_for_status()
@@ -72,7 +73,8 @@ class CartServiceClient:
         url = f"{self.base_url}/api/v1/cart/internal/clear"
         try:
             async with httpx.AsyncClient(timeout=5.0) as client:
-                response = await client.post(url, params=params, headers=self.headers)
+                headers = {**self.headers, **get_trace_headers()}
+                response = await client.post(url, params=params, headers=headers)
                 if response.status_code not in (status.HTTP_200_OK, status.HTTP_204_NO_CONTENT, status.HTTP_404_NOT_FOUND):
                     response.raise_for_status()
         except Exception as exc:

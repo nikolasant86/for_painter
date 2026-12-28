@@ -4,7 +4,7 @@ import os
 from aiokafka import AIOKafkaConsumer
 from aiokafka.errors import KafkaError
 from app.core.config import settings
-from app.core.logging import logger
+from app.core.logging import KafkaTraceContext, logger
 from app.db.session import async_session_factory
 from app.services.order_service import OrderService
 
@@ -58,15 +58,16 @@ class KafkaPaymentConsumer:
                     try:
                         if msg.value:
                             event = json.loads(msg.value.decode("utf-8"))
-                            event_type = event.get("event")
-                            order_id = event.get("order_id")
-                            if order_id and event_type in ("order_paid", "order_cancelled"):
-                                async with async_session_factory() as session:
-                                    service = OrderService(session)
-                                    await service.sync_status_from_payment_event(
-                                        order_id=int(order_id),
-                                        event_type=event_type,
-                                    )
+                            with KafkaTraceContext(event):
+                                event_type = event.get("event")
+                                order_id = event.get("order_id")
+                                if order_id and event_type in ("order_paid", "order_cancelled"):
+                                    async with async_session_factory() as session:
+                                        service = OrderService(session)
+                                        await service.sync_status_from_payment_event(
+                                            order_id=int(order_id),
+                                            event_type=event_type,
+                                        )
                         await self._consumer.commit()
                     except Exception as exc:
                         logger.error(f"[PAYMENT SYNC ERROR] Ошибка обработки события оплаты: {exc}")

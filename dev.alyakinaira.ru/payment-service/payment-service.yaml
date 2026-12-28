@@ -35,7 +35,7 @@ spec:
     spec:
       initContainers:
         - name: payment-db-migrate
-          image: nikolavasant/alyakinaira-payment-service:1.0.2
+          image: nikolavasant/alyakinaira-payment-service:1.0.3
           command: ["alembic", "upgrade", "head"]
           envFrom:
             - configMapRef:
@@ -60,7 +60,7 @@ spec:
               memory: "128Mi"
       containers:
         - name: payment-service
-          image: nikolavasant/alyakinaira-payment-service:1.0.2
+          image: nikolavasant/alyakinaira-payment-service:1.0.3
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 8006

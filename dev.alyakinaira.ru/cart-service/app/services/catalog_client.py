@@ -1,11 +1,9 @@
-import logging
 from decimal import Decimal
 from typing import Any
 import httpx
 from fastapi import HTTPException, status
 from app.core.config import settings
-
-logger = logging.getLogger(__name__)
+from app.core.logging import get_trace_headers, logger
 
 
 class CatalogClient:
@@ -25,7 +23,7 @@ class CatalogClient:
         url = f"{self.base_url}/api/catalog/items"
         try:
             async with httpx.AsyncClient(timeout=self.timeout) as client:
-                response = await client.get(url)
+                response = await client.get(url, headers=get_trace_headers())
                 response.raise_for_status()
                 data = response.json()
         except httpx.TimeoutException as exc:
@@ -87,4 +85,3 @@ class CatalogClient:
 
 
 catalog_client = CatalogClient()
-

@@ -1,38 +1,19 @@
-import logging
 from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.v1.router import api_router
 from app.core.config import settings
+from app.core.logging import attach_fastapi_logging, logger
 from app.db.base import Base
 from app.db.session import engine
 from app.kafka.consumer import kafka_consumer
 from app.kafka.producer import kafka_producer
 from app.workers.expiration import expiration_worker
 
-logging.basicConfig(
-    level=logging.INFO,
-    format="%(asctime)s | %(levelname)s | %(name)s | %(message)s",
-)
-logger = logging.getLogger(__name__)
-
-
-class HealthCheckFilter(logging.Filter):
-    """
-    Отключает спам в логах доступа uvicorn от регулярных проверок /healthz и /health.
-    """
-
-    def filter(self, record: logging.LogRecord) -> bool:
-        message = record.getMessage()
-        return "GET /healthz" not in message and "GET /health" not in message
-
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # Подключаем фильтр логов для health-проверок
-    logging.getLogger("uvicorn.access").addFilter(HealthCheckFilter())
-
     # 1. Инициализируем таблицы в PostgreSQL (cart_db_dev), если они еще не созданы
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
@@ -62,10 +43,16 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+attach_fastapi_logging(
+    app,
+    service_name="cart-service",
+    redis_url=getattr(settings, "REDIS_URL", None),
+)
+
 # Настройка CORS (с поддержкой передачи cookie cart_session_id с фронтенда)
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],  # В продакшене лучше заменить на конкретный домен фронтенда
+    allow_origins=["*"],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

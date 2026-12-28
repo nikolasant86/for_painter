@@ -5,10 +5,9 @@ import os
 from aiokafka import AIOKafkaConsumer
 from aiokafka.errors import KafkaError
 from app.core.config import settings
-from app.core.logging import logger
+from app.core.logging import KafkaTraceContext, logger
 from app.db.session import async_session_factory
 from app.services.catalog_service import CatalogService
-
 
 RESERVE_EVENTS = {
     "artwork_reserved",
@@ -29,7 +28,6 @@ SOLD_EVENTS = {
     "order_paid",
 }
 
-
 def extract_artwork_ids(event: dict) -> list[int]:
     """Извлекает ID картин как из списка 'artwork_ids', так и из одиночного поля 'artwork_id'."""
     raw_items: list = []
@@ -48,7 +46,6 @@ def extract_artwork_ids(event: dict) -> list[int]:
             logger.warning(f"[KAFKA SYNC] Пропущен нечисловой artwork_id: {item}")
     return result
 
-
 def parse_reserved_until(raw_value: str | int | float | None) -> datetime | None:
     """Преобразует ISO-строку или Unix timestamp из события в timezone-aware datetime."""
     if raw_value is None:
@@ -61,7 +58,6 @@ def parse_reserved_until(raw_value: str | int | float | None) -> datetime | None
         except ValueError:
             logger.warning(f"[KAFKA SYNC] Некорректный формат reserved_until: {raw_value}")
     return None
-
 
 class KafkaEventsConsumer:
     def __init__(self) -> None:
@@ -95,36 +91,37 @@ class KafkaEventsConsumer:
             return
 
         event = json.loads(raw_value.decode("utf-8"))
-        event_type = event.get("event")
-        artwork_ids = extract_artwork_ids(event)
+        with KafkaTraceContext(event):
+            event_type = event.get("event")
+            artwork_ids = extract_artwork_ids(event)
 
-        if not artwork_ids or not event_type:
-            return
+            if not artwork_ids or not event_type:
+                return
 
-        async with async_session_factory() as session:
-            service = CatalogService(session)
+            async with async_session_factory() as session:
+                service = CatalogService(session)
 
-            if event_type in RESERVE_EVENTS:
-                reserved_until = parse_reserved_until(event.get("reserved_until"))
-                updated = await service.reserve_artworks(artwork_ids, reserved_until)
-                logger.info(
-                    f"[RESERVE] Топик '{topic}': картины {artwork_ids} отложены "
-                    f"(событие '{event_type}', обновлено: {updated})"
-                )
+                if event_type in RESERVE_EVENTS:
+                    reserved_until = parse_reserved_until(event.get("reserved_until"))
+                    updated = await service.reserve_artworks(artwork_ids, reserved_until)
+                    logger.info(
+                        f"[RESERVE] Топик '{topic}': картины {artwork_ids} отложены "
+                        f"(событие '{event_type}', обновлено: {updated})"
+                    )
 
-            elif event_type in RELEASE_EVENTS:
-                updated = await service.release_artworks(artwork_ids)
-                logger.info(
-                    f"[RELEASE] Топик '{topic}': картины {artwork_ids} возвращены в продажу "
-                    f"(событие '{event_type}', обновлено: {updated})"
-                )
+                elif event_type in RELEASE_EVENTS:
+                    updated = await service.release_artworks(artwork_ids)
+                    logger.info(
+                        f"[RELEASE] Топик '{topic}': картины {artwork_ids} возвращены в продажу "
+                        f"(событие '{event_type}', обновлено: {updated})"
+                    )
 
-            elif event_type in SOLD_EVENTS:
-                updated = await service.mark_artworks_sold(artwork_ids)
-                logger.info(
-                    f"[SOLD] Топик '{topic}': картины {artwork_ids} куплены и сняты с витрины "
-                    f"(заказ #{event.get('order_id')}, обновлено: {updated})"
-                )
+                elif event_type in SOLD_EVENTS:
+                    updated = await service.mark_artworks_sold(artwork_ids)
+                    logger.info(
+                        f"[SOLD] Топик '{topic}': картины {artwork_ids} куплены и сняты с витрины "
+                        f"(заказ #{event.get('order_id')}, обновлено: {updated})"
+                    )
 
     async def _consume_loop(self) -> None:
         topics = [settings.KAFKA_ORDER_TOPIC, settings.KAFKA_PAYMENT_TOPIC, settings.KAFKA_CART_TOPIC]
@@ -168,6 +165,5 @@ class KafkaEventsConsumer:
             except Exception:
                 pass
             self._consumer = None
-
 
 kafka_consumer = KafkaEventsConsumer()

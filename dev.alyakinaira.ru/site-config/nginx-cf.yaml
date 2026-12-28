@@ -1,175 +1,237 @@
-apiVersion: v1
-kind: ConfigMap
-metadata:
-    namespace: for-painter-dev
-    name: nginx-config-for-painter
-data:
-    site.conf: |
-        server {
-            listen 80;
-            server_name localhost dev.alyakinaira.ru;
-            try_files $uri $uri/ =404;
 
             # Закрываем весь тестовый стенд паролем
             # auth_basic "Restricted Dev Environment";
             # auth_basic_user_file /etc/nginx/auth/.htpasswd;
 
-            # Запрещаем поисковикам индексировать тестовый сайт
-            add_header X-Robots-Tag "noindex, nofollow, noarchive, nosnippet" always;
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  namespace: for-painter-dev
+  name: nginx-config-for-painter
+data:
+  site.conf: |
+    # Если у пользователя еще нет cookie sid — берем $request_id в качестве ID сессии
+    map $cookie_sid $user_session_id {
+        default $cookie_sid;
+        ""      $request_id;
+    }
 
-            set_real_ip_from  10.233.0.0/16;
-            real_ip_header    X-Forwarded-For;
-            real_ip_recursive on;
+    # Формируем заголовок Set-Cookie только если cookie sid еще не установлена
+    map $cookie_sid $set_sid_cookie {
+        default "";
+        ""      "sid=$request_id; Path=/; Max-Age=2592000; SameSite=Lax";
+    }
 
-            root /usr/share/nginx/html;
-            index index.html;
+    # Единый JSON-формат логов для web-nginx
+    log_format json_access escape=json '{'
+        '"timestamp":"$time_iso8601",'
+        '"level":"INFO",'
+        '"service":"web-nginx",'
+        '"event":"http_request",'
+        '"trace_id":"$request_id",'
+        '"session_id":"$user_session_id",'
+        '"client_ip":"$remote_addr",'
+        '"x_forwarded_for":"$http_x_forwarded_for",'
+        '"http_method":"$request_method",'
+        '"http_path":"$uri",'
+        '"query_string":"$args",'
+        '"http_status":$status,'
+        '"bytes_sent":$body_bytes_sent,'
+        '"duration_sec":$request_time,'
+        '"referrer":"$http_referer",'
+        '"user_agent":"$http_user_agent"'
+    '}';
 
-            location /project/ {
-                proxy_pass http://proxy-cache:8001; # http://gallery:8000;
-                proxy_set_header Host $host;
-                proxy_set_header X-Real-IP $remote_addr;
-                proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-                proxy_set_header X-Forwarded-Proto $scheme;
-            }
+    server {
+        listen 80;
+        server_name localhost dev.alyakinaira.ru;
+        try_files $uri $uri/ =404;
 
-            location = /verify-email {
-                return 302 /catalog.html$is_args$args;
-            }
+        access_log /var/log/nginx/access.log json_access;
 
-            # --- CATALOG SERVICE (v1 + legacy) ---
-            location ^~ /api/v1/catalog {
-                proxy_pass http://catalog-service:8002;
-                proxy_http_version 1.1;
-                proxy_set_header Host $host;
-                proxy_set_header X-Real-IP $remote_addr;
-                proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-                proxy_set_header X-Forwarded-Proto $scheme;
-            }
+        # Запрещаем поисковикам индексировать тестовый сайт
+        add_header X-Robots-Tag "noindex, nofollow, noarchive, nosnippet" always;
+        # Возвращаем trace_id в ответе браузеру
+        add_header X-Request-ID $request_id always;
+        # Ставим cookie sid на 30 дней при первом визите (Nginx не отправляет пустой Set-Cookie)
+        add_header Set-Cookie $set_sid_cookie;
+        set_real_ip_from  10.233.0.0/16;
+        real_ip_header    X-Forwarded-For;
+        real_ip_recursive on;
 
-            location ^~ /api/catalog {
-                proxy_pass http://catalog-service:8002;
-                proxy_http_version 1.1;
-                proxy_set_header Host $host;
-                proxy_set_header X-Real-IP $remote_addr;
-                proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-                proxy_set_header X-Forwarded-Proto $scheme;
-            }
+        root /usr/share/nginx/html;
+        index index.html;
 
-            # --- PAYMENT SERVICE (v1 + legacy) ---
-            location ^~ /api/v1/payments {
-                proxy_pass http://payment-service:8006;
-                proxy_http_version 1.1;
-                proxy_set_header Host $host;
-                proxy_set_header X-Real-IP $remote_addr;
-                proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-                proxy_set_header X-Forwarded-Proto $scheme;
-            }
-
-            location ^~ /api/payments {
-                proxy_pass http://payment-service:8006;
-                proxy_http_version 1.1;
-                proxy_set_header Host $host;
-                proxy_set_header X-Real-IP $remote_addr;
-                proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-                proxy_set_header X-Forwarded-Proto $scheme;
-            }
-
-
-            # --- ORDER SERVICE (v1 + legacy) ---
-            location ^~ /api/v1/orders {
-                proxy_pass http://order-service:8003;
-                proxy_http_version 1.1;
-                proxy_next_upstream off;
-                proxy_set_header Host $host;
-                proxy_set_header X-Real-IP $remote_addr;
-                proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-                proxy_set_header X-Forwarded-Proto $scheme;
-            }
-
-            # --- ORDER SERVICE ---
-            location /api/orders {
-                proxy_pass http://order-service:8003;
-                proxy_http_version 1.1;
-                proxy_next_upstream off;
-                proxy_set_header Host $host;
-                proxy_set_header X-Real-IP $remote_addr;
-                proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-                proxy_set_header X-Forwarded-Proto $scheme;
-            }
-
-            # --- CART SERVICE (v1 + legacy) ---
-            location ^~ /api/v1/cart {
-                proxy_pass http://cart-service:8005;
-                proxy_http_version 1.1;
-                proxy_set_header Host $host;
-                proxy_set_header X-Real-IP $remote_addr;
-                proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-                proxy_set_header X-Forwarded-Proto $scheme;
-            }
-
-            location ^~ /api/cart {
-                proxy_pass http://cart-service:8005;
-                proxy_http_version 1.1;
-                proxy_set_header Host $host;
-                proxy_set_header X-Real-IP $remote_addr;
-                proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-                proxy_set_header X-Forwarded-Proto $scheme;
-            }
-
-            # --- AUTH SERVICE ---
-            location /api/auth/ {
-                proxy_pass http://auth-service:8004;
-                proxy_http_version 1.1;
-                proxy_set_header Host $host;
-                proxy_set_header X-Real-IP $remote_addr;
-                proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-                proxy_set_header X-Forwarded-Proto $scheme;
-            }
-
-            location /api/v1/auth/ {
-                proxy_pass http://auth-service:8004;
-                proxy_http_version 1.1;
-                proxy_set_header Host $host;
-                proxy_set_header X-Real-IP $remote_addr;
-                proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-                proxy_set_header X-Forwarded-Proto $scheme;
-            }
-
-            # --- NOTIFICATION SERVICE (v1 + legacy) ---
-            location ^~ /api/v1/notifications {
-                proxy_pass http://notification-service:8007;
-                proxy_http_version 1.1;
-                proxy_set_header Host $host;
-                proxy_set_header X-Real-IP $remote_addr;
-                proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-                proxy_set_header X-Forwarded-Proto $scheme;
-            }
-
-            # --- LEGACY MONOLITH / PROXY-CACHE ---
-            location /api/ {
-                proxy_pass http://proxy-cache:8001; # http://gallery:8000;
-                proxy_set_header Host $host;
-                proxy_set_header X-Real-IP $remote_addr;
-                proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-                proxy_set_header X-Forwarded-Proto $scheme;
-            }
-
-            location /media/ {
-                proxy_pass http://proxy-cache:8001; # http://gallery:8000;
-                proxy_set_header Host $host;
-                proxy_set_header X-Real-IP $remote_addr;
-                proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-                proxy_set_header X-Forwarded-Proto $scheme;
-
-                proxy_buffers 16 256k;          # Выделяем 16 буферов по 256 КБ под оперативную память
-                proxy_buffer_size 256k;         # Стартовый размер буфера для заголовков
-                proxy_busy_buffers_size 512k;   # Максимальный размер буфера при высокой нагрузке
-            }
-
-            location /app/media/nesessary/images/ {
-                alias /usr/share/nginx/html/nesessary/images/;
-                try_files $uri $uri/ =404;
-            }
-
+        location /project/ {
+            proxy_pass http://proxy-cache:8001;
+            proxy_set_header Host $host;
+            proxy_set_header X-Real-IP $remote_addr;
+            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+            proxy_set_header X-Forwarded-Proto $scheme;
+            proxy_set_header X-Request-ID $request_id;
+            proxy_set_header X-Session-ID $user_session_id;
         }
 
+        location = /verify-email {
+            return 302 /catalog.html$is_args$args;
+        }
+
+        # --- CATALOG SERVICE (v1 + legacy) ---
+        location ^~ /api/v1/catalog {
+            proxy_pass http://catalog-service:8002;
+            proxy_http_version 1.1;
+            proxy_set_header Host $host;
+            proxy_set_header X-Real-IP $remote_addr;
+            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+            proxy_set_header X-Forwarded-Proto $scheme;
+            proxy_set_header X-Request-ID $request_id;
+            proxy_set_header X-Session-ID $user_session_id;
+        }
+
+        location ^~ /api/catalog {
+            proxy_pass http://catalog-service:8002;
+            proxy_http_version 1.1;
+            proxy_set_header Host $host;
+            proxy_set_header X-Real-IP $remote_addr;
+            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+            proxy_set_header X-Forwarded-Proto $scheme;
+            proxy_set_header X-Request-ID $request_id;
+            proxy_set_header X-Session-ID $user_session_id;
+        }
+
+        # --- PAYMENT SERVICE (v1 + legacy) ---
+        location ^~ /api/v1/payments {
+            proxy_pass http://payment-service:8006;
+            proxy_http_version 1.1;
+            proxy_set_header Host $host;
+            proxy_set_header X-Real-IP $remote_addr;
+            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+            proxy_set_header X-Forwarded-Proto $scheme;
+            proxy_set_header X-Request-ID $request_id;
+            proxy_set_header X-Session-ID $user_session_id;
+        }
+
+        location ^~ /api/payments {
+            proxy_pass http://payment-service:8006;
+            proxy_http_version 1.1;
+            proxy_set_header Host $host;
+            proxy_set_header X-Real-IP $remote_addr;
+            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+            proxy_set_header X-Forwarded-Proto $scheme;
+            proxy_set_header X-Request-ID $request_id;
+            proxy_set_header X-Session-ID $user_session_id;
+        }
+
+        # --- ORDER SERVICE (v1 + legacy) ---
+        location ^~ /api/v1/orders {
+            proxy_pass http://order-service:8003;
+            proxy_http_version 1.1;
+            proxy_next_upstream off;
+            proxy_set_header Host $host;
+            proxy_set_header X-Real-IP $remote_addr;
+            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+            proxy_set_header X-Forwarded-Proto $scheme;
+            proxy_set_header X-Request-ID $request_id;
+            proxy_set_header X-Session-ID $user_session_id;
+        }
+
+        location /api/orders {
+            proxy_pass http://order-service:8003;
+            proxy_http_version 1.1;
+            proxy_next_upstream off;
+            proxy_set_header Host $host;
+            proxy_set_header X-Real-IP $remote_addr;
+            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+            proxy_set_header X-Forwarded-Proto $scheme;
+            proxy_set_header X-Request-ID $request_id;
+            proxy_set_header X-Session-ID $user_session_id;
+        }
+
+        # --- CART SERVICE (v1 + legacy) ---
+        location ^~ /api/v1/cart {
+            proxy_pass http://cart-service:8005;
+            proxy_http_version 1.1;
+            proxy_set_header Host $host;
+            proxy_set_header X-Real-IP $remote_addr;
+            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+            proxy_set_header X-Forwarded-Proto $scheme;
+            proxy_set_header X-Request-ID $request_id;
+            proxy_set_header X-Session-ID $user_session_id;
+        }
+
+        location ^~ /api/cart {
+            proxy_pass http://cart-service:8005;
+            proxy_http_version 1.1;
+            proxy_set_header Host $host;
+            proxy_set_header X-Real-IP $remote_addr;
+            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+            proxy_set_header X-Forwarded-Proto $scheme;
+            proxy_set_header X-Request-ID $request_id;
+            proxy_set_header X-Session-ID $user_session_id;
+        }
+
+        # --- AUTH SERVICE ---
+        location /api/auth/ {
+            proxy_pass http://auth-service:8004;
+            proxy_http_version 1.1;
+            proxy_set_header Host $host;
+            proxy_set_header X-Real-IP $remote_addr;
+            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+            proxy_set_header X-Forwarded-Proto $scheme;
+            proxy_set_header X-Request-ID $request_id;
+            proxy_set_header X-Session-ID $user_session_id;
+        }
+
+        location /api/v1/auth/ {
+            proxy_pass http://auth-service:8004;
+            proxy_http_version 1.1;
+            proxy_set_header Host $host;
+            proxy_set_header X-Real-IP $remote_addr;
+            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+            proxy_set_header X-Forwarded-Proto $scheme;
+            proxy_set_header X-Request-ID $request_id;
+            proxy_set_header X-Session-ID $user_session_id;
+        }
+
+        # --- NOTIFICATION SERVICE (v1 + legacy) ---
+        location ^~ /api/v1/notifications {
+            proxy_pass http://notification-service:8007;
+            proxy_http_version 1.1;
+            proxy_set_header Host $host;
+            proxy_set_header X-Real-IP $remote_addr;
+            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+            proxy_set_header X-Forwarded-Proto $scheme;
+            proxy_set_header X-Request-ID $request_id;
+            proxy_set_header X-Session-ID $user_session_id;
+        }
+
+        # --- LEGACY MONOLITH / PROXY-CACHE ---
+        location /api/ {
+            proxy_pass http://proxy-cache:8001;
+            proxy_set_header Host $host;
+            proxy_set_header X-Real-IP $remote_addr;
+            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+            proxy_set_header X-Forwarded-Proto $scheme;
+            proxy_set_header X-Request-ID $request_id;
+            proxy_set_header X-Session-ID $user_session_id;
+        }
+
+        location /media/ {
+            proxy_pass http://proxy-cache:8001;
+            proxy_set_header Host $host;
+            proxy_set_header X-Real-IP $remote_addr;
+            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+            proxy_set_header X-Forwarded-Proto $scheme;
+            proxy_set_header X-Request-ID $request_id;
+            proxy_set_header X-Session-ID $user_session_id;
+
+            proxy_buffers 16 256k;
+            proxy_buffer_size 256k;
+            proxy_busy_buffers_size 512k;
+        }
+
+        location /app/media/nesessary/images/ {
+            alias /usr/share/nginx/html/nesessary/images/;
+            try_files $uri $uri/ =404;
+        }
+    }

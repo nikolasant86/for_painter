@@ -43,7 +43,7 @@ spec:
     spec:
       containers:
       - name: gallery-app
-        image: nikolavasant/alyakinaira-gallery:v1.0.1-dev
+        image: nikolavasant/alyakinaira-gallery:v1.1.0
         ports:
         - containerPort: 8000
         envFrom:

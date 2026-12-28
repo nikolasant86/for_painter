@@ -48,6 +48,7 @@ data:
         Path              /var/log/containers/*.log
         Exclude_Path      /var/log/containers/fluent-bit-*.log
         Parser            cri
+        multiline.parser  python, cri
         Mem_Buf_Limit     50MB
         Skip_Long_Lines   On
         Refresh_Interval  10
@@ -64,11 +65,17 @@ data:
         K8S-Logging.Parser  On
         K8S-Logging.Exclude On
 
-    # Собираем логи из всех namespace, кроме системных
+    # Собираем логи только из namespace приложений (for-painter-dev, for-painter и т.д.)
     [FILTER]
         Name    grep
         Match   kube.*
-        Exclude $kubernetes['namespace_name'] ^(kube-system|kube-public|kube-node-lease)$
+        Regex   $kubernetes['namespace_name'] ^for-painter.*
+
+    # Исключаем одноразовые init-контейнеры миграций БД
+    [FILTER]
+        Name    grep
+        Match   kube.*
+        Exclude $kubernetes['container_name'] (migrate|migrations)
 
     [OUTPUT]
         Name         http

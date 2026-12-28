@@ -3,7 +3,7 @@ import os
 from aiokafka import AIOKafkaProducer
 from fastapi import HTTPException, status
 from app.core.config import settings
-from app.core.logging import logger
+from app.core.logging import inject_kafka_context, logger
 
 
 class KafkaPaymentProducer:
@@ -46,14 +46,14 @@ class KafkaPaymentProducer:
                 detail="Kafka producer не инициализирован",
             )
         try:
+            enriched_payload = inject_kafka_context(event_payload)
             await self._producer.send_and_wait(
                 topic=settings.KAFKA_PAYMENT_TOPIC,
-                value=event_payload,
+                value=enriched_payload,
                 key=key,
             )
         except Exception as exc:
             logger.error(f"[KAFKA PUBLISH ERROR] {exc}")
-            # Сбрасываем сломанное соединение, чтобы следующий запрос переподключился
             await self.stop()
             raise HTTPException(
                 status_code=status.HTTP_502_BAD_GATEWAY,

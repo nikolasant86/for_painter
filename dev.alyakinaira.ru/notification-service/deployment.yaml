@@ -21,7 +21,7 @@ spec:
             - "mail.alyakinaira.ru"
       initContainers:
         - name: notification-db-migrate
-          image: nikolavasant/alyakinaira-notification-service:1.0.3
+          image: nikolavasant/alyakinaira-notification-service:1.0.4
           command: ["alembic", "upgrade", "head"]
           envFrom:
             - configMapRef:
@@ -41,7 +41,7 @@ spec:
               memory: "128Mi"
       containers:
         - name: notification-service
-          image: nikolavasant/alyakinaira-notification-service:1.0.3
+          image: nikolavasant/alyakinaira-notification-service:1.0.4
           ports:
             - containerPort: 8007
           envFrom:
